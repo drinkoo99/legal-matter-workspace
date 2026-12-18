@@ -23,6 +23,7 @@
     "db:supabase:check": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs scripts/db-check.ts",
     "db:supabase:status": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate status",
     "db:supabase:migrate": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate deploy",
+    "db:supabase:seed": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs prisma/seed.ts",
     "storage:supabase:setup": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs scripts/storage-setup.ts"
   },
   "engines": {

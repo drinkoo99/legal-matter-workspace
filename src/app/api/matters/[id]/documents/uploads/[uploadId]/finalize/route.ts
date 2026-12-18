@@ -12,3 +12,6 @@ export const POST = adminRoute<
     await finalizeUpload(id, uploadId, await readJson(request, uploadFinalizeSchema), auth.admin),
   );
 });
+
+/** PDF validation or stamping can take a few seconds on large files. */
+export const maxDuration = 60;

@@ -20,3 +20,6 @@ export const POST = publicRoute<RouteContext<"/api/public/sign/[token]/sign">>(
     return json(view);
   },
 );
+
+/** PDF validation or stamping can take a few seconds on large files. */
+export const maxDuration = 60;

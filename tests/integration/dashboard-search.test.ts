@@ -27,6 +27,8 @@ describe("dashboard", () => {
       overdueTasks: 0,
       activeClients: 0,
       deadlinesThisWeek: 0,
+      needsReview: 0,
+      awaitingSignature: 0,
     });
 
     const client = await apiCreateClient(cookie);
@@ -63,6 +65,8 @@ describe("dashboard", () => {
       overdueTasks: 1,
       activeClients: 1,
       deadlinesThisWeek: 1,
+      needsReview: 0,
+      awaitingSignature: 0,
     });
     expect(result.body.overdueTasks.map((t: { title: string }) => t.title)).toEqual(["Overdue"]);
     expect(result.body.upcomingDates.map((k: { label: string }) => k.label)).toEqual([

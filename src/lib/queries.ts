@@ -6,6 +6,7 @@ import type { ActivityItem } from "@/server/services/activity";
 import type { ClientDetail, ClientSummary } from "@/server/services/clients";
 import type { DashboardData } from "@/server/services/dashboard";
 import type { RequestItem } from "@/server/services/document-requests";
+import type { NotificationItem } from "@/server/services/notifications";
 import type { SignatureItem } from "@/server/services/signatures";
 import type { DocumentDetail, DocumentItem, VersionItem } from "@/server/services/documents";
 import type { MatterDetail, MatterListItem } from "@/server/services/matters";
@@ -14,6 +15,7 @@ import type { TaskItem } from "@/server/services/tasks";
 import { api, toQuery } from "./api-client";
 
 export type {
+  NotificationItem,
   SignatureItem,
   RequestItem,
   ActivityItem,
@@ -159,4 +161,14 @@ export const useSignatures = (matterId: string) =>
   useQuery({
     queryKey: keys.signatures(matterId),
     queryFn: () => api<{ items: SignatureItem[] }>(`/api/matters/${matterId}/signatures`),
+  });
+
+export type NotificationList = { items: NotificationItem[]; unread: number };
+
+/** Notifications poll every 30 seconds so client activity shows up without a reload. */
+export const useNotifications = () =>
+  useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => api<NotificationList>("/api/notifications"),
+    refetchInterval: 30_000,
   });

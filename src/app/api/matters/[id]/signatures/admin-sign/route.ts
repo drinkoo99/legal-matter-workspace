@@ -15,3 +15,6 @@ export const POST = adminRoute<RouteContext<"/api/matters/[id]/signatures/admin-
       { status: 201 },
     ),
 );
+
+/** PDF validation or stamping can take a few seconds on large files. */
+export const maxDuration = 60;

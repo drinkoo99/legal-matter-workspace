@@ -165,3 +165,33 @@ test("the administrator signs a document with a typed signature", async () => {
     "Signed",
   );
 });
+
+test("admin sees the client's signature in notifications and the email log", async () => {
+  await admin.goto("/dashboard");
+  const bell = admin.getByRole("button", { name: /^Notifications, \d+ unread$/ });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const item = admin.getByRole("menuitem", { name: new RegExp(`signed “${CLIENT_DOC}”`) });
+  await expect(item).toBeVisible();
+  await item.click();
+  await admin.waitForURL(matterUrl);
+
+  await admin
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: /Notifications/ })
+    .click();
+  await expect(admin.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
+  await admin.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(admin.getByText("0 unread")).toBeVisible();
+
+  await admin
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Email log" })
+    .click();
+  const emails = admin.getByRole("list", { name: "Emails" });
+  await expect(emails.getByText(`Please sign: ${CLIENT_DOC} (version 1)`).first()).toBeVisible();
+  await expect(emails.getByText(`Signed: ${CLIENT_DOC}`).first()).toBeVisible();
+  await admin.getByRole("button", { name: "Send pending emails" }).click();
+  await expect(emails.getByText("queued")).toHaveCount(0);
+  await admin.screenshot({ path: "test-results/screens/email-log.png", fullPage: true });
+});

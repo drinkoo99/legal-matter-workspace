@@ -12,3 +12,6 @@ export const POST = publicRoute<
   deliverSoon();
   return json(view);
 });
+
+/** PDF validation or stamping can take a few seconds on large files. */
+export const maxDuration = 60;

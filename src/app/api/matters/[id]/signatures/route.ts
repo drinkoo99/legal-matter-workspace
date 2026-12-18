@@ -20,3 +20,6 @@ export const POST = adminRoute<Context>(async (request, { params }, auth) => {
   deliverSoon();
   return json(created, { status: 201 });
 });
+
+/** PDF validation or stamping can take a few seconds on large files. */
+export const maxDuration = 60;

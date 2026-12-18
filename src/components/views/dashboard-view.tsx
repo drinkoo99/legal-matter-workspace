@@ -61,6 +61,7 @@ export function DashboardView() {
           <div className="grid gap-8 lg:grid-cols-12">
             <div className="space-y-8 lg:col-span-8">
               <NeedsAttention data={data} loading={isLoading} />
+              <SigningInProgress data={data} loading={isLoading} />
               <RecentMatters data={data} loading={isLoading} />
             </div>
             <div className="space-y-8 lg:col-span-4">
@@ -80,8 +81,8 @@ type SectionProps = { data?: DashboardData; loading: boolean };
 function Stats({ data, loading }: SectionProps) {
   const tiles = [
     { label: "Open matters", value: data?.counts.openMatters, href: "/matters?status=OPEN" },
-    { label: "Open tasks", value: data?.counts.openTasks },
-    { label: "Overdue tasks", value: data?.counts.overdueTasks, attention: true },
+    { label: "Needs review", value: data?.counts.needsReview, attention: true },
+    { label: "Awaiting signature", value: data?.counts.awaitingSignature },
     { label: "Deadlines this week", value: data?.counts.deadlinesThisWeek },
   ];
   return (
@@ -140,16 +141,37 @@ function NeedsAttention({ data, loading }: SectionProps) {
       <SectionHeading id="attention-heading" title="Needs attention" />
       {loading || !data ? (
         <ListSkeleton />
-      ) : data.overdueTasks.length === 0 ? (
+      ) : data.overdueTasks.length === 0 && data.reviews.length === 0 ? (
         <div className="rounded-lg border border-border bg-card">
           <EmptyState
             icon={CheckCircle2}
-            title="Nothing is overdue"
-            description="Overdue tasks across all matters appear here."
+            title="Nothing needs attention"
+            description="Client submissions to review and overdue tasks appear here."
           />
         </div>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          {data.reviews.map((r) => (
+            <li key={r.id}>
+              <Link
+                href={`/matters/${r.matter.id}`}
+                className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+              >
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{r.title}</span>
+                    <Badge variant="warning">Needs review</Badge>
+                  </span>
+                  <span className="mt-0.5 block text-body-sm text-muted-foreground">
+                    <span className="font-mono text-label">{r.matter.reference}</span> ·{" "}
+                    {r.matter.clientName}
+                    {r.submittedAt && <> · Submitted {formatDateTime(r.submittedAt)}</>}
+                  </span>
+                </span>
+                <span className="shrink-0 text-body-sm font-medium text-primary">Review</span>
+              </Link>
+            </li>
+          ))}
           {data.overdueTasks.map((task) => (
             <li key={task.id}>
               <Link
@@ -302,6 +324,78 @@ function RecentActivity({ data, loading }: SectionProps) {
       >
         Go to matters <ArrowRight aria-hidden className="size-4" />
       </Link>
+    </section>
+  );
+}
+
+const SIGNING_BADGE = {
+  SENT: { label: "Sent", variant: "neutral" },
+  VIEWED: { label: "Viewed", variant: "info" },
+  STARTED: { label: "Started", variant: "progress" },
+} as const;
+
+function SigningInProgress({ data, loading }: SectionProps) {
+  if (!loading && data && data.signing.length === 0) return null;
+  return (
+    <section aria-labelledby="signing-heading">
+      <SectionHeading id="signing-heading" title="Signatures in progress" />
+      {loading || !data ? (
+        <ListSkeleton rows={2} />
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <table className="w-full text-left">
+            <caption className="sr-only">Signatures in progress</caption>
+            <thead className="border-b border-border text-body-sm text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Document
+                </th>
+                <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">
+                  Matter
+                </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Signer
+                </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Status
+                </th>
+                <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">
+                  Last activity
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {data.signing.map((s) => {
+                const badge =
+                  SIGNING_BADGE[s.status as keyof typeof SIGNING_BADGE] ?? SIGNING_BADGE.SENT;
+                return (
+                  <tr key={s.id}>
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/matters/${s.matter.id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {s.documentTitle}
+                      </Link>
+                      <span className="text-muted-foreground"> · v{s.versionNumber}</span>
+                    </td>
+                    <td className="hidden px-4 py-3 font-mono text-label sm:table-cell">
+                      {s.matter.reference}
+                    </td>
+                    <td className="px-4 py-3 text-body-sm">{s.signerName}</td>
+                    <td className="px-4 py-3">
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                    </td>
+                    <td className="hidden px-4 py-3 font-mono text-label whitespace-nowrap text-muted-foreground md:table-cell">
+                      {s.lastActivity ? formatDateTime(s.lastActivity) : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

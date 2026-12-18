@@ -27,10 +27,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useNotifications } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { AdminProvider } from "./admin-context";
 import { BreadcrumbProvider, Breadcrumbs } from "./breadcrumbs";
 import { GlobalSearch } from "./global-search";
+import { NotificationBell } from "./notification-bell";
 import { useSignOut } from "./use-sign-out";
 
 import type { ShellAdmin } from "./admin-context";
@@ -43,7 +45,7 @@ const NAV: NavItem[] = [
   { label: "Clients", href: "/clients", icon: Building2 },
   // Sections delivered in later milestones are shown as "Soon", never as broken links.
   { label: "Documents", href: "/documents", icon: FileText, milestone: "Soon" },
-  { label: "Notifications", href: "/notifications", icon: Bell, milestone: "Soon" },
+  { label: "Notifications", href: "/notifications", icon: Bell },
 ];
 
 const initials = (name: string) =>
@@ -77,6 +79,7 @@ const EMAIL_LOG: NavItem = { label: "Email log", href: "/emails", icon: Mail };
 
 function NavList({ onNavigate, demoMode }: { onNavigate?: () => void; demoMode: boolean }) {
   const pathname = usePathname();
+  const unread = useNotifications().data?.unread ?? 0;
   const items = demoMode ? [...NAV, EMAIL_LOG] : NAV;
   return (
     <nav aria-label="Main" className="px-3">
@@ -114,7 +117,13 @@ function NavList({ onNavigate, demoMode }: { onNavigate?: () => void; demoMode: 
                 )}
               >
                 <Icon aria-hidden className="size-4" />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.href === "/notifications" && unread > 0 && (
+                  <span className="rounded-sm bg-muted px-1.5 font-mono text-label text-foreground">
+                    {unread}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
               </Link>
             </li>
           );
@@ -260,21 +269,7 @@ export function AppShell({
             <div className="order-last basis-full sm:order-none sm:basis-auto md:w-72">
               <GlobalSearch />
             </div>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-disabled="true"
-                  aria-label="Notifications (available in a later release)"
-                  className="cursor-default opacity-60 hover:bg-transparent"
-                  onClick={(event) => event.preventDefault()}
-                >
-                  <Bell />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Notifications arrive in a later release</TooltipContent>
-            </Tooltip>
+            <NotificationBell />
             <ProfileMenu admin={admin} />
           </header>
 

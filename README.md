@@ -3,10 +3,10 @@
 Take-home assignment for Amanet: a matter-management platform for a law firm (fictional **Vale & Hart LLP**).
 The firm Administrator manages matters, clients and documents; external clients upload and sign documents through secure links, without accounts.
 
-> **Status:** in development. Done: **M0** foundation · **M1** database schema, integrity rules and seed data ·
-> **M2** admin authentication, application shell, dashboard, clients, matters, tasks and internal notes ·
-> **M3** private PDF document library with versions, preview and download.
-> Next: client document requests and signing.
+> **Status:** feature-complete. **M0** foundation · **M1** database schema and integrity rules · **M2** admin
+> workspace (auth, dashboard, clients, matters, tasks, notes) · **M3** private PDF library with versions ·
+> **M4** client document requests and review · **M5** electronic signatures (client and admin) · **M6** email outbox,
+> reminders and in-app notifications. Deployment to Vercel needs the manual steps in [Deploying](#deploying).
 
 ## Stack
 
@@ -97,6 +97,7 @@ migrations run. Never seed the hosted database with `db:seed` unless that is int
 | `npm run db:seed`                | Seed fictional data                                         |
 | `npm run db:check`               | Read-only connectivity check of the configured database     |
 | `npm run storage:supabase:setup` | Create/verify the private Supabase bucket (`.env.supabase`) |
+| `npm run db:supabase:seed`       | Seed the demo data into Supabase (deliberate, one-off)      |
 
 ## Project structure
 
@@ -167,6 +168,73 @@ name `docket-documents`, **Public bucket off**, allowed MIME type `application/p
 variables (and optionally `MAX_UPLOAD_MB`, default 25).
 
 **Preview:** react-pdf renders pages to canvas in a dialog; its worker is bundled with the app (no CDN).
+
+## Client document requests (M4)
+
+The firm asks the client for a document (title, instructions, optional due date, category). Creating the request
+creates its (still empty) client document, a secure upload link and the invitation email in one transaction.
+
+- **Client link** (`/upload/<token>`, no account): a 256-bit random token; only its SHA-256 is stored. Links last
+  14 days, are single-use (used up by a successful submission) and one link per request is live at a time
+  (database unique index). Unknown, malformed and revoked tokens get the same generic answer. The page shows only the
+  request title, instructions, due date and — after a review — the firm's change request; never internal notes or
+  other matter data.
+- **Upload**: the same signed-URL flow as M3, through the `CLIENT_REQUEST` upload session. Claiming it moves the
+  request to `SUBMITTED`; a valid PDF becomes the next `CLIENT_UPLOAD` version of the request's document and the
+  request `NEEDS_REVIEW` (link used, firm notified); an invalid file is rejected and the request returns to where it
+  was (`REQUESTED` or `CHANGES_REQUESTED`) in the same transaction. A client who retries before finishing replaces
+  the pending upload instead of being blocked.
+- **Review** (workspace → Document requests → Review): preview every submission, **Accept** (final) or **Request
+  changes** with a mandatory explanation; the client then receives the explanation and a new link, and the
+  correction becomes version 2 of the same document.
+- **Follow-up**: Send reminder (same link, at most once a day), Resend link (old link revoked), Cancel (link revoked).
+
+## Electronic signatures (M5)
+
+One signer per PDF version (a partial unique index). From a document's **…** menu:
+
+- **Request signature** opens the workbench: the admin clicks the page where the signature goes, drags/resizes the
+  field (arrow keys nudge it) and sends it. The field is stored as **fractions of the page's crop box, top-left
+  origin** — exactly what the browser draws — and is fixed once sent. Pages with a `/Rotate` other than 0 are
+  refused with a clear message rather than risk a misplaced signature.
+- **The client** opens `/sign/<token>`: reviews every page with the field highlighted (**Viewed**), continues to sign
+  (**Started**), types or draws a signature, accepts the consent text and signs (**Signed**), then downloads the
+  signed copy (also emailed as an attachment).
+- **Sign as Eleanor Vance**: the administrator places a field and signs with a typed or drawn signature; the current
+  session is recorded as the credential.
+
+**Signing pipeline** (`src/server/services/signatures.ts`, `src/server/pdf/signature.ts`): a short **claim** makes the
+attempt exclusive (a parallel attempt gets `409`); the source PDF is read and its SHA-256 re-verified; the signature
+PNG is validated (signature bytes, dimensions, ≤ 200 KB); pdf-lib draws it inside the field
+(`x = cropX + fx·W`, `y = cropY + H − (fy + fh)·H`) with a caption and appends a **signature certificate** page
+(signer, method, time, IP, browser, consent text, original-file and signature-image hashes). The new file is stored
+under a new key, then one transaction inserts the immutable `SIGNED` version (parent = the original) and writes the
+evidence (`signed_sha256` = hash of the stored bytes), uses up the link, records the activity and notification and
+queues the emails. PostgreSQL re-checks claim, link, hashes and provenance at `COMMIT`; if anything fails, the stored
+file is removed. The original version is never changed. Signing twice returns the signed state.
+
+The workspace **Signatures** section shows progress (Sent → Viewed → Started → Signed with times), expiry, **Send
+reminder**, **Resend link** (old link revoked, expiry extended), **Revoke**, the signed-copy download and an
+**Evidence** view with all hashes.
+
+## Email and notifications (M6)
+
+- **Outbox** (`src/server/email`): every email is written in the same transaction as the change that causes it.
+  Client links are stored only **AES-256-GCM encrypted** (`APP_ENCRYPTION_KEY`, key version recorded); bodies hold a
+  `{{link}}` placeholder filled in at send time, so no usable link sits in the database or logs.
+- **Delivery**: right after the response (`after()`), from **Email log → Send pending emails**, and by the optional
+  cron route (`/api/cron/email`, `CRON_SECRET`; `vercel.json` runs it daily). Rows are claimed with `FOR UPDATE SKIP
+LOCKED` and an expiring lock, so concurrent senders never send twice and a crashed sender's rows are retried;
+  failures back off exponentially (30 s → 1 h) and stop as `FAILED` after 5 attempts; the outbox id is the Resend
+  `Idempotency-Key`. An email whose link was revoked before sending is cancelled.
+- **Providers**: `console` (development/CI: logs that an email was sent, never the link) and **Resend** over its HTTP
+  API (`RESEND_API_KEY`, `EMAIL_FROM`). Missing settings produce a clear error, not silent loss.
+- **Templates**: request invitation, reminder, changes requested, signature invitation, signature reminder, signed
+  copy (PDF attached), and firm notices for client uploads and signatures — Vale & Hart branding, HTML and text.
+- **Demo email log** (`DEMO_MODE=true`, admin only): every email as the recipient reads it, with an **Open client
+  link** button, so reviewers can play the client without an inbox.
+- **In-app notifications**: client uploads and signatures create a notification in the same transaction; the top-bar
+  bell shows the unread count and latest items, with a full list at `/notifications` and "Mark all as read".
 
 ## Authentication and security
 
@@ -253,6 +321,31 @@ covered by tests; that line predates the review and is left untouched because th
 — a few defence-in-depth checks are only reachable with triggers disabled and are tested that way.) Future migrations
 must be created with `prisma migrate dev --create-only` and reviewed before applying; never edit an applied migration.
 
+## Deploying
+
+Vercel (app) + Supabase (database and storage). Local development and CI need none of this.
+
+1. **Supabase** (done once): migrations applied (`npm run db:supabase:migrate`), private bucket created
+   (`npm run storage:supabase:setup`), Data API disabled. To give reviewers the demo data and login, run
+   `npm run db:supabase:seed` (uses the admin email/password from `.env.local`).
+2. **Vercel** → import the GitHub repository, framework Next.js, then set the environment variables:
+   `APP_URL` (the deployment URL), `DATABASE_URL` (transaction pooler) and `DATABASE_SSL_CA`, `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=docket-documents`, `APP_ENCRYPTION_KEY`, `DEMO_MODE=true`,
+   and either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM` or `EMAIL_PROVIDER=console` (emails then
+   appear only in the email log). Optionally `CRON_SECRET`.
+3. **Resend**: without a verified domain, Resend only delivers to the account owner's address — keep
+   `DEMO_MODE=true` so reviewers use the email log.
+
+## Demo walkthrough
+
+Sign in as the seeded administrator and open **MAT-2026-014**:
+
+1. **Documents → Upload document** (any PDF), then **… → Request signature**: click on a page, **Send**.
+2. **Email log → Open client link** (signature invitation): review, **Continue to sign**, draw, consent, **Sign**.
+3. Back in the matter: **Signatures** shows Signed with evidence; the library has the signed copy as a new version.
+4. **Document requests → Request document**; open its email link, upload a PDF; **Review → Request changes**; open
+   the new link, upload again; **Accept**. The bell shows the client's activity.
+
 ## Design
 
 All UI follows the approved designs in [`design/`](design/) and the rules in
@@ -260,16 +353,23 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
 
 ## Testing
 
-- **Unit** (`npm test`): schemas, date handling, session token and cookie helpers, safe redirects, activity wording.
+- **Unit** (`npm test`): schemas, date handling, session token and cookie helpers, safe redirects, activity wording,
+  token encryption, email templates, retry backoff, PNG validation, field coordinates (page sizes, crop boxes,
+  rotation) and a stamping round trip that checks the signature lands inside its field.
 - **Integration** (`npm run test:integration`): the M1 integrity rules, plus the M2 route handlers called with real
   `Request` objects against `docket_test` — login, rotation, expiry, revocation, logout, rate limiting, CSRF/Origin
   checks, clients, matters (including concurrent reference numbers), tasks, notes, activity, dashboard, search and
   documents (validation of real bytes, versions under concurrency, duplicate and simultaneous finalisation, expiry,
-  matter isolation, signed URLs). Storage uses the local driver in a temporary folder.
+  matter isolation, signed URLs), document requests (every transition, single-use and revoked links, corrections,
+  invalid files), signing (lifecycle, evidence and hash consistency, concurrent signing, revoke/resend/remind,
+  admin signing with session), the email outbox (link encryption, concurrent processors, retries, cancellation) and
+  notifications. Storage uses the local driver in a temporary folder; emails a recording provider.
 - **End-to-end** (`npm run build && npm run test:e2e`): Playwright drives the production build in Chrome through
   sign-in, dashboard, creating a client and a matter, tasks, notes, search and filters, sign-out (the old session is
-  then rejected), a phone-sized layout, and the document journey (upload, preview, download, new version, history,
-  previous version). It resets and seeds `docket_test` itself; `docket_dev` is never touched.
+  then rejected), a phone-sized layout, the document journey (upload, preview, download, new version, history,
+  previous version), the request journey (request → client upload → changes requested → re-upload → accept), the
+  signing journeys (field placement → client draws and signs → admin downloads the stamped PDF; admin typed
+  signature) and notifications plus the demo email log. It resets and seeds `docket_test` itself; `docket_dev` is never touched.
 
 ## Decisions and limitations
 
@@ -287,8 +387,15 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
   would be the next step for much larger data.
 - **Login throttling** checks and then records attempts, so a burst of simultaneous requests can exceed the limit by
   a few attempts; the client IP is taken from `X-Forwarded-For` as set by the hosting proxy.
-- **Notifications** are shown as "Soon"; the sidebar's **Documents** entry also stays "Soon" — documents are managed
-  inside each matter (a firm-wide document index is not part of the assignment).
+- The sidebar's **Documents** entry stays "Soon" — documents are managed inside each matter (a firm-wide document
+  index is not part of the assignment).
+- **Signing:** rotated pages are refused rather than supported; the signature is a visual, evidenced stamp (hashes,
+  certificate page, audit trail), not a cryptographic PAdES/X.509 signature. The signer's IP comes from
+  `X-Forwarded-For` (`0.0.0.0` when absent, e.g. local development). A failed stamping leaves its claim to expire
+  (≤ 90 s) before another attempt. The client's signing link keeps serving the signed copy until it expires.
+- **Email:** delivery after each action is best effort (`after()`); anything missed waits for the next "Send pending
+  emails" or the daily cron (Vercel's free plan allows one cron run per day). Resend needs a verified domain to email
+  anyone but the account owner.
 - **Documents:** no deletion (versions are immutable; archiving documents comes with the review workflow). Stale
   uploads are cleaned up when the next upload starts rather than by a scheduled job; a file whose clean-up fails
   stays as an unreferenced object (logged). Uploads larger than the limit are refused before a URL is issued, and
