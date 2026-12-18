@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 import { testDatabaseUrl } from "./tests/integration/test-database";
 
@@ -35,6 +36,8 @@ export default defineConfig({
       STORAGE_LOCAL_DIR: "test-results/e2e-storage",
       // Emails go to the console provider; the demo email log exposes the client links.
       EMAIL_PROVIDER: "console",
+      // A production build refuses to queue links without an encryption key: use a throwaway one.
+      APP_ENCRYPTION_KEY: process.env.APP_ENCRYPTION_KEY || randomBytes(32).toString("base64"),
       DEMO_MODE: "true",
     },
   },
