@@ -19,17 +19,24 @@ async function check(label: string, url: string | undefined): Promise<boolean> {
   const client = new pg.Client(databasePoolConfig({ ...process.env, DATABASE_URL: url }));
   try {
     await client.connect();
-    const { rows } = await client.query<{ db: string; version: string; migrations: string | null }>(
-      `SELECT current_database() AS db, current_setting('server_version') AS version,
-         CASE WHEN to_regclass('public._prisma_migrations') IS NULL THEN NULL
-              ELSE (SELECT count(*)::text FROM _prisma_migrations WHERE finished_at IS NOT NULL)
-         END AS migrations`,
+    const { rows } = await client.query<{ version: string; has_migrations: boolean }>(
+      `SELECT current_setting('server_version') AS version,
+         to_regclass('public._prisma_migrations') IS NOT NULL AS has_migrations`,
     );
+    // Separate query: PostgreSQL rejects a statement that names a missing table, even in a
+    // branch that would not run, so the count is only asked for when the table exists.
+    let migrations: string | null = null;
+    if (rows[0].has_migrations) {
+      const applied = await client.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM _prisma_migrations WHERE finished_at IS NOT NULL`,
+      );
+      migrations = applied.rows[0].count;
+    }
     const stream = (client as unknown as { connection: { stream: { encrypted?: boolean } } })
       .connection.stream;
     console.log(
       `${label}: OK  ${describeDatabaseUrl(url)}  PostgreSQL ${rows[0].version}  ` +
-        `TLS=${stream.encrypted ? "yes" : "no"}  applied migrations=${rows[0].migrations ?? "none (empty database)"}`,
+        `TLS=${stream.encrypted ? "yes" : "no"}  applied migrations=${migrations ?? "none (empty database)"}`,
     );
     return true;
   } catch (error) {
