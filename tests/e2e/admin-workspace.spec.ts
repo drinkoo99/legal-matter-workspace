@@ -142,7 +142,7 @@ test("searches and filters the matters list on the server", async () => {
 });
 
 test("uses global search to jump to a client", async () => {
-  await page.getByRole("combobox", { name: "Search matters and clients" }).fill("Ashby");
+  await page.getByRole("combobox", { name: "Search matters, clients and documents" }).fill("Ashby");
   // Results list the new matter (with the client as its detail line) and the client itself.
   await page.getByRole("option", { name: `${CLIENT} Imogen Ashby` }).click();
   await expect(page.getByRole("heading", { level: 1, name: CLIENT })).toBeVisible();

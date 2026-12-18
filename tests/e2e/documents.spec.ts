@@ -134,3 +134,25 @@ test("opens and downloads the previous version", async () => {
   ]);
   expect(download.suggestedFilename()).toBe("heads-of-terms.pdf");
 });
+
+test("finds the document from the firm-wide Documents page and global search", async () => {
+  await page.keyboard.press("Escape"); // close the version history left open by the previous step
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Documents" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
+  await page.getByRole("searchbox", { name: /Search documents/ }).fill(TITLE);
+  const table = page.getByRole("table", { name: "Documents" });
+  await expect(table.getByRole("link", { name: TITLE })).toBeVisible();
+  await expect(table.getByRole("link")).toHaveCount(1);
+
+  await page
+    .getByRole("combobox", { name: "Search matters, clients and documents" })
+    .fill(TITLE.slice(0, 14));
+  await page.getByRole("option", { name: new RegExp(`^${TITLE}`) }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Commercial Lease Agreement" }),
+  ).toBeVisible();
+});

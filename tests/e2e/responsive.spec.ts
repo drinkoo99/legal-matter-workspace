@@ -18,7 +18,9 @@ test("works on a phone: navigation sheet, search and matters list", async ({ pag
   await expect(page.getByRole("heading", { level: 1, name: "Matters" })).toBeVisible();
   await expect(nav).toBeHidden();
 
-  await expect(page.getByRole("combobox", { name: "Search matters and clients" })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Search matters, clients and documents" }),
+  ).toBeVisible();
   await expect(page.getByRole("table", { name: "Matters" })).toBeVisible();
   // No horizontal page scroll at phone width.
   const overflow = await page.evaluate(

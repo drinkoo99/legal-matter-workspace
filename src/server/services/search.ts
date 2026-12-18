@@ -1,10 +1,11 @@
 import "server-only";
 import { db } from "@/server/db";
+import { documentSearchWhere } from "./document-index";
 
-/** Global search for the top bar: a handful of matching matters and clients. */
+/** Global search for the top bar: a handful of matching matters, clients and documents. */
 export async function search(q: string) {
   const contains = { contains: q, mode: "insensitive" as const };
-  const [matters, clients] = await Promise.all([
+  const [matters, clients, documents] = await Promise.all([
     db.matter.findMany({
       where: {
         archivedAt: null,
@@ -23,6 +24,12 @@ export async function search(q: string) {
       take: 4,
       select: { id: true, name: true, contactName: true },
     }),
+    db.document.findMany({
+      where: documentSearchWhere(q),
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: { id: true, title: true, matter: { select: { id: true, reference: true } } },
+    }),
   ]);
-  return { matters, clients };
+  return { matters, clients, documents };
 }

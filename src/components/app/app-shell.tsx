@@ -37,14 +37,13 @@ import { useSignOut } from "./use-sign-out";
 
 import type { ShellAdmin } from "./admin-context";
 
-type NavItem = { label: string; href: string; icon: LucideIcon; milestone?: string };
+type NavItem = { label: string; href: string; icon: LucideIcon };
 
 const NAV: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Matters", href: "/matters", icon: FolderOpen },
   { label: "Clients", href: "/clients", icon: Building2 },
-  // Sections delivered in later milestones are shown as "Soon", never as broken links.
-  { label: "Documents", href: "/documents", icon: FileText, milestone: "Soon" },
+  { label: "Documents", href: "/documents", icon: FileText },
   { label: "Notifications", href: "/notifications", icon: Bell },
 ];
 
@@ -86,22 +85,6 @@ function NavList({ onNavigate, demoMode }: { onNavigate?: () => void; demoMode: 
       <ul className="space-y-1">
         {items.map((item) => {
           const Icon = item.icon;
-          if (item.milestone) {
-            return (
-              <li key={item.href}>
-                <span
-                  aria-disabled="true"
-                  className="flex h-9 cursor-default items-center gap-3 rounded-md px-3 text-body-sm text-muted-foreground/70"
-                >
-                  <Icon aria-hidden className="size-4" />
-                  <span className="flex-1">{item.label}</span>
-                  <span className="rounded-sm bg-muted px-1.5 font-mono text-label text-muted-foreground">
-                    {item.milestone}
-                  </span>
-                </span>
-              </li>
-            );
-          }
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <li key={item.href}>

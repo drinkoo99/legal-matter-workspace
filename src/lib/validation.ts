@@ -196,3 +196,12 @@ export const requestActionSchema = z.enum(["accept", "changes", "cancel", "reiss
 
 /** A client's upload declaration (public link): same checks as a firm upload. */
 export const clientUploadRequestSchema = uploadRequestSchema.omit({ documentId: true });
+
+export const documentIndexQuerySchema = z.object({
+  q: z.string().trim().max(100).optional().default(""),
+  category: z.enum(DOCUMENT_CATEGORIES).optional(),
+  origin: z.enum(["FIRM", "CLIENT"]).optional(),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
+});
+export type DocumentIndexQuery = z.infer<typeof documentIndexQuerySchema>;

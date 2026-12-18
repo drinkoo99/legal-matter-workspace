@@ -5,6 +5,7 @@ import type { TaskFilter } from "@/lib/domain";
 import type { ActivityItem } from "@/server/services/activity";
 import type { ClientDetail, ClientSummary } from "@/server/services/clients";
 import type { DashboardData } from "@/server/services/dashboard";
+import type { DocumentIndexItem } from "@/server/services/document-index";
 import type { RequestItem } from "@/server/services/document-requests";
 import type { NotificationItem } from "@/server/services/notifications";
 import type { SignatureItem } from "@/server/services/signatures";
@@ -15,6 +16,7 @@ import type { TaskItem } from "@/server/services/tasks";
 import { api, toQuery } from "./api-client";
 
 export type {
+  DocumentIndexItem,
   NotificationItem,
   SignatureItem,
   RequestItem,
@@ -117,6 +119,7 @@ export const useClientOptions = (enabled = true) =>
 export type SearchResults = {
   matters: { id: string; reference: string; title: string; client: { name: string } }[];
   clients: { id: string; name: string; contactName: string }[];
+  documents: { id: string; title: string; matter: { id: string; reference: string } }[];
 };
 
 export const useSearch = (q: string) =>
@@ -171,4 +174,13 @@ export const useNotifications = () =>
     queryKey: ["notifications"],
     queryFn: () => api<NotificationList>("/api/notifications"),
     refetchInterval: 30_000,
+  });
+
+export type DocumentIndexParams = { q?: string; category?: string; origin?: string; page?: number };
+
+export const useDocumentIndex = (params: DocumentIndexParams) =>
+  useQuery({
+    queryKey: ["documents", params],
+    queryFn: () => api<Page<DocumentIndexItem>>(`/api/documents${toQuery(params)}`),
+    placeholderData: keepPreviousData,
   });

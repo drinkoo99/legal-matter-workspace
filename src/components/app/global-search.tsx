@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, FolderOpen, Loader2, Search } from "lucide-react";
+import { Building2, FileText, FolderOpen, Loader2, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearch } from "@/lib/queries";
@@ -12,7 +12,7 @@ type Result = {
   href: string;
   title: string;
   detail: string;
-  kind: "matter" | "client";
+  kind: "matter" | "client" | "document";
 };
 
 /** Top-bar search across matters and clients (server-side). Ctrl/⌘+K focuses it. */
@@ -48,6 +48,13 @@ export function GlobalSearch() {
             detail: `${m.reference} · ${m.client.name}`,
             kind: "matter" as const,
           })),
+          ...data.documents.map((d) => ({
+            key: `d-${d.id}`,
+            href: `/matters/${d.matter.id}`,
+            title: d.title,
+            detail: `Document · ${d.matter.reference}`,
+            kind: "document" as const,
+          })),
           ...data.clients.map((c) => ({
             key: `c-${c.id}`,
             href: `/clients/${c.id}`,
@@ -77,12 +84,12 @@ export function GlobalSearch() {
         ref={inputRef}
         type="search"
         role="combobox"
-        aria-label="Search matters and clients"
+        aria-label="Search matters, clients and documents"
         aria-expanded={showPanel}
         aria-controls={listId}
         aria-activedescendant={showPanel && results[active] ? `${listId}-${active}` : undefined}
         aria-autocomplete="list"
-        placeholder="Search matters, clients…"
+        placeholder="Search matters, clients, documents…"
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
@@ -120,7 +127,12 @@ export function GlobalSearch() {
             className="max-h-80 overflow-y-auto py-1"
           >
             {results.map((result, i) => {
-              const Icon = result.kind === "matter" ? FolderOpen : Building2;
+              const Icon =
+                result.kind === "matter"
+                  ? FolderOpen
+                  : result.kind === "document"
+                    ? FileText
+                    : Building2;
               return (
                 <li
                   key={result.key}
@@ -160,7 +172,7 @@ export function GlobalSearch() {
               ) : isError ? (
                 "Search is unavailable right now."
               ) : (
-                "No matters or clients match."
+                "No matters, clients or documents match."
               )}
             </p>
           )}
