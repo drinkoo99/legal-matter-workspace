@@ -44,6 +44,41 @@ at `/design-preview`.
 volume already existed without it, create it once with
 `docker compose exec postgres createdb -U docket docket_test`.
 
+### Hosted database (Supabase)
+
+Local development always uses Docker PostgreSQL and needs no Supabase credentials (neither does CI). The hosted
+database is Supabase PostgreSQL, still managed by Prisma migrations:
+
+| Variable          | Supabase connection                                    | Used by                                 |
+| ----------------- | ------------------------------------------------------ | --------------------------------------- |
+| `DATABASE_URL`    | Transaction pooler, `…pooler.supabase.com:6543`        | The running app (Vercel)                |
+| `DIRECT_URL`      | Session pooler, `…pooler.supabase.com:5432`            | `prisma migrate` (`prisma.config.ts`)   |
+| `DATABASE_SSL_CA` | Supabase root CA certificate (PEM, from the dashboard) | TLS verification of runtime connections |
+
+Why these choices (checked against this project's versions, Prisma 7.10 with `@prisma/adapter-pg` / `pg` 8.23):
+
+- **Runtime through the transaction pooler.** Queries go through node-postgres, not Prisma's Rust engine, so
+  Prisma's `pgbouncer=true` flag does not apply and is not needed. Every multi-statement change runs inside one
+  transaction (including the transaction-local `set_config` proofs), which a transaction pooler supports.
+- **Migrations through the session pooler.** Migrations need a session connection, never the transaction pooler
+  (`prisma.config.ts` refuses that combination). The direct host `db.<ref>.supabase.co` only has an IPv6 address and
+  is unreachable from IPv4-only networks (including this development machine), so the session pooler is used.
+- **Verified TLS.** Supabase certificates are issued by Supabase's own root CA, which Node does not trust by default,
+  and `pg` 8 treats `sslmode=require` as full verification, so a plain `?sslmode=require` URL fails. With
+  `DATABASE_SSL_CA` set, the app always uses TLS and verifies the server against that CA (`src/server/db-config.ts`).
+
+Supabase values live in a separate, git-ignored `.env.supabase` (template in `.env.example`); `.env.local` stays
+pointed at Docker. The `db:supabase:*` scripts load only that file, so local values can never mix in:
+
+```bash
+npm run db:supabase:check    # read-only: connects with both URLs, prints host, version, TLS, migration count
+npm run db:supabase:status   # read-only: prisma migrate status against Supabase
+npm run db:supabase:migrate  # applies the migrations (prisma migrate deploy) — a deliberate, manual step
+```
+
+On Vercel, set `DATABASE_URL` (transaction pooler) and `DATABASE_SSL_CA`; `DIRECT_URL` is only needed where
+migrations run. Never seed the hosted database with `db:seed` unless that is intended.
+
 ## Scripts
 
 | Script                     | Purpose                                                  |
@@ -59,6 +94,7 @@ volume already existed without it, create it once with
 | `npm run db:up`            | Start local PostgreSQL (Docker)                          |
 | `npm run db:migrate`       | Apply migrations (`prisma migrate deploy`)               |
 | `npm run db:seed`          | Seed fictional data                                      |
+| `npm run db:check`         | Read-only connectivity check of the configured database  |
 
 ## Project structure
 

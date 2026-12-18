@@ -18,7 +18,11 @@
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:check": "tsx scripts/db-check.ts",
+    "db:supabase:check": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs scripts/db-check.ts",
+    "db:supabase:status": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate status",
+    "db:supabase:migrate": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate deploy"
   },
   "engines": {
     "node": ">=24"
