@@ -4,8 +4,9 @@ Take-home assignment for Amanet: a matter-management platform for a law firm (fi
 The firm Administrator manages matters, clients and documents; external clients upload and sign documents through secure links, without accounts.
 
 > **Status:** in development. Done: **M0** foundation · **M1** database schema, integrity rules and seed data ·
-> **M2** admin authentication, application shell, dashboard, clients, matters, tasks and internal notes.
-> Next: documents (M3) and the signing / upload workflows.
+> **M2** admin authentication, application shell, dashboard, clients, matters, tasks and internal notes ·
+> **M3** private PDF document library with versions, preview and download.
+> Next: client document requests and signing.
 
 ## Stack
 
@@ -14,8 +15,8 @@ The firm Administrator manages matters, clients and documents; external clients 
 - PostgreSQL 17 + Prisma 7 (pg driver adapter)
 - Own admin session auth (Argon2id, hashed opaque sessions, Origin-checked mutations)
 - TanStack Query (client data), React Hook Form + Zod (forms and API validation, shared schemas)
-- Private Supabase Storage with short-lived signed URLs _(M6)_
-- react-pdf, signature_pad, pdf-lib _(M6–M9)_
+- Private Supabase Storage with short-lived signed URLs (local-disk driver for development and tests)
+- pdf-lib (server-side PDF validation), react-pdf (in-app preview); signature_pad _(signing milestones)_
 - Email outbox with console / Resend providers _(M7)_
 - Vitest, Playwright, GitHub Actions, Vercel
 
@@ -81,20 +82,21 @@ migrations run. Never seed the hosted database with `db:seed` unless that is int
 
 ## Scripts
 
-| Script                     | Purpose                                                  |
-| -------------------------- | -------------------------------------------------------- |
-| `npm run dev`              | Development server                                       |
-| `npm run build`            | Production build                                         |
-| `npm run lint`             | ESLint                                                   |
-| `npm run format:check`     | Prettier check (`npm run format` to fix)                 |
-| `npm run typecheck`        | Generate Next.js route types and run `tsc`               |
-| `npm test`                 | Unit tests (Vitest)                                      |
-| `npm run test:integration` | PostgreSQL integration tests against `TEST_DATABASE_URL` |
-| `npm run test:e2e`         | Playwright browser tests (run `npm run build` first)     |
-| `npm run db:up`            | Start local PostgreSQL (Docker)                          |
-| `npm run db:migrate`       | Apply migrations (`prisma migrate deploy`)               |
-| `npm run db:seed`          | Seed fictional data                                      |
-| `npm run db:check`         | Read-only connectivity check of the configured database  |
+| Script                           | Purpose                                                     |
+| -------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                    | Development server                                          |
+| `npm run build`                  | Production build                                            |
+| `npm run lint`                   | ESLint                                                      |
+| `npm run format:check`           | Prettier check (`npm run format` to fix)                    |
+| `npm run typecheck`              | Generate Next.js route types and run `tsc`                  |
+| `npm test`                       | Unit tests (Vitest)                                         |
+| `npm run test:integration`       | PostgreSQL integration tests against `TEST_DATABASE_URL`    |
+| `npm run test:e2e`               | Playwright browser tests (run `npm run build` first)        |
+| `npm run db:up`                  | Start local PostgreSQL (Docker)                             |
+| `npm run db:migrate`             | Apply migrations (`prisma migrate deploy`)                  |
+| `npm run db:seed`                | Seed fictional data                                         |
+| `npm run db:check`               | Read-only connectivity check of the configured database     |
+| `npm run storage:supabase:setup` | Create/verify the private Supabase bucket (`.env.supabase`) |
 
 ## Project structure
 
@@ -120,6 +122,51 @@ Route handlers stay thin: authenticate, validate, call a service. Services own t
 - **Pages** are small server components inside an authenticated layout; the screens (`src/components/views`) load
   data through the same JSON API with TanStack Query, so there is one data path with one set of checks. Lists keep
   search, filters, sort and page in the URL; search, filtering and pagination run in SQL.
+
+## Documents (M3)
+
+Each matter has a document library. A **document** is the logical file (title, category); a **version** is one
+immutable PDF. Uploading a replacement adds version _n + 1_; earlier versions are never changed or deleted
+(database triggers reject `UPDATE`/`DELETE` on `document_versions`). The current version is the highest number.
+
+**Upload flow** (`src/server/services/documents.ts`), built on the M1 `upload_sessions` state machine:
+
+1. `POST /api/matters/:id/documents/uploads` checks the admin, the matter (and the document, for a new version) and
+   the declared file (`.pdf`, `application/pdf`, size limit), reserves a random staging key and returns a signed
+   upload URL. The session expires after 15 minutes.
+2. The browser `PUT`s the file **directly to storage** (with progress); it does not pass through the app server.
+3. `POST …/uploads/:uploadId/finalize` claims the session under a lease (`PENDING → VALIDATING`), reads the bytes and
+   validates them: size, the `%PDF-` signature, a full parse with pdf-lib, no encryption, at least one page, and the
+   size the browser declared. It computes the SHA-256, stores those exact bytes under a new key that is never
+   overwritten, and then — in one transaction — creates the document (first upload) or locks it and takes the next
+   version number, inserts the version, marks the session `FINALIZED` and records `DOCUMENT_UPLOADED` /
+   `DOCUMENT_VERSION_ADDED`. The database re-checks the lease and the version at `COMMIT`.
+4. Invalid files are `REJECTED` with a reason and their objects deleted; nothing is recorded. Finalising twice
+   returns the same document (safe to retry); two simultaneous finalisations get one success and one `409`.
+   Concurrent new versions get consecutive numbers (row lock + unique `(document_id, version_number)`). Expired
+   sessions are cleaned up (status `EXPIRED`, objects deleted) before each new upload.
+
+**Storage** (`src/server/storage`): a private bucket, **`docket-documents`**. Keys are generated by the server from
+UUIDs only — `staging/<matterId>/<uploadId>.pdf` and `matters/<matterId>/documents/<documentId>/<versionId>.pdf` —
+and adapters accept no other shape. Preview and download go through `GET …/versions/:versionId/url`, which checks
+that the version belongs to that document and matter, then returns a signed URL valid for **60 seconds**. There are
+no public or permanent URLs. Two drivers share one interface:
+
+| Driver                   | Used for                   | Configure                                                     |
+| ------------------------ | -------------------------- | ------------------------------------------------------------- |
+| Supabase Storage         | hosted app                 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (server-only)     |
+| Local disk (`.storage/`) | development, CI, E2E tests | nothing; signed, expiring URLs served by `/api/storage/local` |
+
+The service-role key is read only on the server; no Supabase client code reaches the browser.
+
+**Supabase setup (once):** add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to `.env.supabase` (template in
+`.env.example`) and run `npm run storage:supabase:setup`. It creates the bucket as **private**, PDF-only, with the
+upload size limit (or makes an existing one private), then proves a signed upload, a signed download and that
+unsigned public access is refused. To create it by hand instead: Supabase → Storage → New bucket →
+name `docket-documents`, **Public bucket off**, allowed MIME type `application/pdf`. On Vercel set the same two
+variables (and optionally `MAX_UPLOAD_MB`, default 25).
+
+**Preview:** react-pdf renders pages to canvas in a dialog; its worker is bundled with the app (no CDN).
 
 ## Authentication and security
 
@@ -216,10 +263,13 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
 - **Unit** (`npm test`): schemas, date handling, session token and cookie helpers, safe redirects, activity wording.
 - **Integration** (`npm run test:integration`): the M1 integrity rules, plus the M2 route handlers called with real
   `Request` objects against `docket_test` — login, rotation, expiry, revocation, logout, rate limiting, CSRF/Origin
-  checks, clients, matters (including concurrent reference numbers), tasks, notes, activity, dashboard and search.
+  checks, clients, matters (including concurrent reference numbers), tasks, notes, activity, dashboard, search and
+  documents (validation of real bytes, versions under concurrency, duplicate and simultaneous finalisation, expiry,
+  matter isolation, signed URLs). Storage uses the local driver in a temporary folder.
 - **End-to-end** (`npm run build && npm run test:e2e`): Playwright drives the production build in Chrome through
   sign-in, dashboard, creating a client and a matter, tasks, notes, search and filters, sign-out (the old session is
-  then rejected), and a phone-sized layout. It resets and seeds `docket_test` itself; `docket_dev` is never touched.
+  then rejected), a phone-sized layout, and the document journey (upload, preview, download, new version, history,
+  previous version). It resets and seeds `docket_test` itself; `docket_dev` is never touched.
 
 ## Decisions and limitations
 
@@ -237,4 +287,9 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
   would be the next step for much larger data.
 - **Login throttling** checks and then records attempts, so a burst of simultaneous requests can exceed the limit by
   a few attempts; the client IP is taken from `X-Forwarded-For` as set by the hosting proxy.
-- **Documents and Notifications** are shown as "Soon" until M3 and M6; there are no placeholder links.
+- **Notifications** are shown as "Soon"; the sidebar's **Documents** entry also stays "Soon" — documents are managed
+  inside each matter (a firm-wide document index is not part of the assignment).
+- **Documents:** no deletion (versions are immutable; archiving documents comes with the review workflow). Stale
+  uploads are cleaned up when the next upload starts rather than by a scheduled job; a file whose clean-up fails
+  stays as an unreferenced object (logged). Uploads larger than the limit are refused before a URL is issued, and
+  Supabase enforces the bucket limit too. The local storage driver is for development and tests only.

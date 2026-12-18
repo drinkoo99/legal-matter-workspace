@@ -24,6 +24,7 @@ type ActivityInput = {
   type: Prisma.ActivityEventCreateManyInput["type"];
   admin: AdminIdentity;
   taskId?: string;
+  documentId?: string;
   metadata?: Prisma.InputJsonObject;
 };
 
@@ -37,6 +38,7 @@ export async function recordActivity(tx: Tx, input: ActivityInput): Promise<void
       actorAdminId: input.admin.id,
       actorLabel: input.admin.name,
       taskId: input.taskId ?? null,
+      documentId: input.documentId ?? null,
       metadata: input.metadata ?? {},
     },
   });

@@ -27,6 +27,12 @@ export default defineConfig({
     url: `${baseURL}/login`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { DATABASE_URL: testDatabaseUrl(), APP_URL: baseURL },
+    // Documents go to the local storage driver in a throwaway folder: no Supabase credentials.
+    env: {
+      DATABASE_URL: testDatabaseUrl(),
+      APP_URL: baseURL,
+      STORAGE_DRIVER: "local",
+      STORAGE_LOCAL_DIR: "test-results/e2e-storage",
+    },
   },
 });

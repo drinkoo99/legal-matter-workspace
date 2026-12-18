@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isValidIsoDay } from "./dates";
 import {
   CLIENT_SORTS,
+  DOCUMENT_CATEGORIES,
   MATTER_PRIORITIES,
   MATTER_SORTS,
   MATTER_STATUSES,
@@ -148,4 +149,31 @@ export type NoteInput = z.infer<typeof noteSchema>;
 
 export const searchQuerySchema = z.object({
   q: z.string().trim().min(2, "Type at least 2 characters").max(100),
+});
+
+// ───────── Documents ─────────
+
+/** Request for a signed upload URL. The declared name, size and type are checked again later
+ *  against the actual bytes; they are never trusted on their own. */
+export const uploadRequestSchema = z.object({
+  fileName: text("File name", 255).refine(
+    (v) => v.toLowerCase().endsWith(".pdf"),
+    "Only PDF files can be uploaded",
+  ),
+  sizeBytes: z.number().int().positive("The file is empty"),
+  contentType: z.literal("application/pdf", "Only PDF files can be uploaded"),
+  /** Present when uploading a new version of an existing document. */
+  documentId: z.uuid().optional(),
+});
+export type UploadRequestInput = z.infer<typeof uploadRequestSchema>;
+
+/** Title and category are required for a new document and ignored for a new version. */
+export const uploadFinalizeSchema = z.object({
+  title: z.string().trim().max(200, "Title must be at most 200 characters").optional(),
+  category: z.enum(DOCUMENT_CATEGORIES, "Choose a category").optional(),
+});
+export type UploadFinalizeInput = z.infer<typeof uploadFinalizeSchema>;
+
+export const fileUrlQuerySchema = z.object({
+  disposition: z.enum(["inline", "attachment"]).optional().default("inline"),
 });

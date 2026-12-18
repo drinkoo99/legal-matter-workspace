@@ -48,3 +48,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Local document storage (STORAGE_DRIVER=local)
+/.storage/

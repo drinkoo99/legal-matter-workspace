@@ -43,3 +43,24 @@ export type MatterSort = (typeof MATTER_SORTS)[number];
 
 export const CLIENT_SORTS = ["name", "updated", "created"] as const;
 export type ClientSort = (typeof CLIENT_SORTS)[number];
+
+export const DOCUMENT_CATEGORIES = [
+  "LEASE",
+  "CORPORATE",
+  "DUE_DILIGENCE",
+  "ENGAGEMENT",
+  "CORRESPONDENCE",
+  "OTHER",
+] as const;
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+export const DOCUMENT_CATEGORY_LABEL: Record<DocumentCategory, string> = {
+  LEASE: "Lease",
+  CORPORATE: "Corporate",
+  DUE_DILIGENCE: "Due diligence",
+  ENGAGEMENT: "Engagement",
+  CORRESPONDENCE: "Correspondence",
+  OTHER: "Other",
+};
+
+/** Default upload limit; the server's limit (MAX_UPLOAD_MB) is authoritative. */
+export const DEFAULT_MAX_UPLOAD_MB = 25;

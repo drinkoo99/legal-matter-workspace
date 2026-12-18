@@ -58,6 +58,12 @@ export function describeActivity(event: Activity): string {
       return `${who} added an internal note`;
     case "NOTE_UPDATED":
       return `${who} edited an internal note`;
+    case "DOCUMENT_UPLOADED":
+      return `${who} uploaded “${str(event.metadata.title) ?? "a document"}”`;
+    case "DOCUMENT_VERSION_ADDED":
+      return `${who} uploaded version ${String(event.metadata.versionNumber ?? "")} of “${
+        str(event.metadata.title) ?? "a document"
+      }”`;
     default:
       return `${event.type.toLowerCase().replaceAll("_", " ")} · ${who}`;
   }
@@ -65,7 +71,8 @@ export function describeActivity(event: Activity): string {
 
 /** Timeline dot tone: amber for attention, teal for progress, slate otherwise. */
 export function activityTone(type: string): "attention" | "progress" | "neutral" {
-  if (type === "TASK_COMPLETED" || type === "MATTER_CREATED") return "progress";
+  if (type === "TASK_COMPLETED" || type === "MATTER_CREATED" || type.startsWith("DOCUMENT_"))
+    return "progress";
   if (type === "MATTER_ARCHIVED" || type === "TASK_REOPENED") return "attention";
   return "neutral";
 }

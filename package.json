@@ -22,7 +22,8 @@
     "db:check": "tsx scripts/db-check.ts",
     "db:supabase:check": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs scripts/db-check.ts",
     "db:supabase:status": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate status",
-    "db:supabase:migrate": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate deploy"
+    "db:supabase:migrate": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate deploy",
+    "storage:supabase:setup": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs scripts/storage-setup.ts"
   },
   "engines": {
     "node": ">=24"
@@ -32,16 +33,19 @@
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@supabase/storage-js": "^2.120.1",
     "@tanstack/react-query": "^5.108.8",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "radix-ui": "^1.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.93.0",
+    "react-pdf": "^11.1.0",
     "server-only": "^0.0.1",
     "shadcn": "^4.24.1",
     "sonner": "^2.0.8",

@@ -5,6 +5,7 @@ import type { TaskFilter } from "@/lib/domain";
 import type { ActivityItem } from "@/server/services/activity";
 import type { ClientDetail, ClientSummary } from "@/server/services/clients";
 import type { DashboardData } from "@/server/services/dashboard";
+import type { DocumentDetail, DocumentItem, VersionItem } from "@/server/services/documents";
 import type { MatterDetail, MatterListItem } from "@/server/services/matters";
 import type { NoteItem } from "@/server/services/notes";
 import type { TaskItem } from "@/server/services/tasks";
@@ -12,6 +13,9 @@ import { api, toQuery } from "./api-client";
 
 export type {
   ActivityItem,
+  DocumentDetail,
+  DocumentItem,
+  VersionItem,
   ClientDetail,
   ClientSummary,
   DashboardData,
@@ -45,6 +49,8 @@ export const keys = {
   tasks: (id: string, filter: TaskFilter) => ["matters", id, "tasks", filter] as const,
   notes: (id: string) => ["matters", id, "notes"] as const,
   activity: (id: string) => ["matters", id, "activity"] as const,
+  documents: (id: string) => ["matters", id, "documents"] as const,
+  document: (id: string, documentId: string) => ["matters", id, "documents", documentId] as const,
   clients: (params: ClientListParams) => ["clients", "list", params] as const,
   client: (id: string) => ["clients", id] as const,
   clientOptions: ["clients", "options"] as const,
@@ -113,3 +119,26 @@ export const useSearch = (q: string) =>
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
+
+export const useDocuments = (matterId: string) =>
+  useQuery({
+    queryKey: keys.documents(matterId),
+    queryFn: () => api<{ items: DocumentItem[] }>(`/api/matters/${matterId}/documents`),
+  });
+
+export const useDocument = (matterId: string, documentId: string) =>
+  useQuery({
+    queryKey: keys.document(matterId, documentId),
+    queryFn: () => api<DocumentDetail>(`/api/matters/${matterId}/documents/${documentId}`),
+  });
+
+/** Fetches a fresh short-lived signed URL for one version (never cached: it expires in a minute). */
+export const fetchVersionUrl = (
+  matterId: string,
+  documentId: string,
+  versionId: string,
+  disposition: "inline" | "attachment",
+) =>
+  api<{ url: string; expiresAt: string; fileName: string }>(
+    `/api/matters/${matterId}/documents/${documentId}/versions/${versionId}/url?disposition=${disposition}`,
+  );

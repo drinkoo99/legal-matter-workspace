@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, Building2, FileText, MoreHorizontal, Pencil, RotateCcw } from "lucide-react";
+import { Archive, Building2, MoreHorizontal, Pencil, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -24,6 +24,7 @@ import { formatDate, formatDay } from "@/lib/format";
 import { type MatterDetail, useMatter } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { ActivityTimeline } from "./activity-timeline";
+import { DocumentsPanel } from "./documents-panel";
 import { MatterArchiveAction } from "./matter-archive-action";
 import { MatterFormDialog } from "./matter-form-dialog";
 import { NotesPanel } from "./notes-panel";
@@ -110,7 +111,7 @@ export function MatterWorkspace() {
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-8">
           <Overview matter={matter} />
-          <DocumentsPlaceholder />
+          <DocumentsPanel matter={matter} />
         </div>
         <div className="space-y-10 lg:col-span-4">
           <TasksPanel matter={matter} />
@@ -241,24 +242,6 @@ function Overview({ matter }: { matter: MatterDetail }) {
               <dd className="text-right">{matter.createdBy.name}</dd>
             </div>
           </dl>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function DocumentsPlaceholder() {
-  return (
-    <section aria-labelledby="documents-heading">
-      <SectionHeading id="documents-heading" title="Documents" />
-      <div className="flex items-start gap-3 rounded-lg border border-dashed border-border px-4 py-5">
-        <FileText aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-        <div>
-          <p className="font-medium">Documents, client requests and signatures</p>
-          <p className="mt-0.5 text-body-sm text-muted-foreground">
-            Secure document storage, versioning, client upload requests and e-signatures will appear
-            in this workspace in the next release.
-          </p>
         </div>
       </div>
     </section>
