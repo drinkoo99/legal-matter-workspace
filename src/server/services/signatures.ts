@@ -1,4 +1,5 @@
 import "server-only";
+import { appBaseUrl } from "@/server/app-url";
 import { randomUUID } from "node:crypto";
 import { PDFDocument } from "pdf-lib";
 import type { Prisma } from "@/generated/prisma/client";
@@ -34,7 +35,7 @@ import { assertId, lockMatter, recordActivity, toDay, type Tx } from "./shared";
  */
 
 const CLAIM_SECONDS = 90;
-const APP_URL = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+const APP_URL = appBaseUrl;
 
 export type SignatureStatus = "SENT" | "VIEWED" | "STARTED" | "SIGNED" | "REVOKED";
 

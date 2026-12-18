@@ -1,4 +1,5 @@
 import "server-only";
+import { appBaseUrl } from "@/server/app-url";
 import { generateToken, sha256Hex } from "@/server/auth/crypto";
 import { db } from "@/server/db";
 import type { Tx } from "./shared";
@@ -101,6 +102,6 @@ export async function findLink(
 
 /** Public URL of a client link, built from APP_URL. */
 export function linkUrl(kind: "upload" | "sign", token: string): string {
-  const base = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const base = appBaseUrl();
   return `${base}/${kind}/${token}`;
 }

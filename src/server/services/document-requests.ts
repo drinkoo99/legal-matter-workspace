@@ -1,4 +1,5 @@
 import "server-only";
+import { appBaseUrl } from "@/server/app-url";
 import { randomUUID } from "node:crypto";
 import type { DocumentCategory } from "@/lib/domain";
 import { formatDay } from "@/lib/format";
@@ -828,7 +829,7 @@ export async function finalizeClientUpload(
           title: request.title,
           reference: request.matter.reference,
           signerName: clientLabel,
-          appUrl: `${(process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "")}/matters/${matterId}`,
+          appUrl: `${appBaseUrl()}/matters/${matterId}`,
         },
       });
       await tx.matter.update({ where: { id: matterId }, data: { updatedAt: new Date() } });

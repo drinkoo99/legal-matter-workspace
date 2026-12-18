@@ -1,23 +1,73 @@
 # Docket — Legal Matter Workspace & Document Signing
 
-Take-home assignment for Amanet: a matter-management platform for a law firm (fictional **Vale & Hart LLP**).
-The firm Administrator manages matters, clients and documents; external clients upload and sign documents through secure links, without accounts.
+Docket is a matter-management workspace for a fictional law firm, **Vale & Hart LLP**, built as the Amanet full-stack
+take-home. The firm's administrator runs matters, clients, tasks, notes and a private PDF library. External clients
+upload requested documents and sign PDFs through secure, expiring email links, without creating an account.
 
-> **Status:** feature-complete. **M0** foundation · **M1** database schema and integrity rules · **M2** admin
-> workspace (auth, dashboard, clients, matters, tasks, notes) · **M3** private PDF library with versions ·
-> **M4** client document requests and review · **M5** electronic signatures (client and admin) · **M6** email outbox,
-> reminders and in-app notifications. Deployment to Vercel needs the manual steps in [Deploying](#deploying).
+**Live demo:** https://legal-matter-workspace.vercel.app
+
+## Signing in to the demo
+
+- **Email:** `eleanor.vance@valehart.example`
+- **Password:** sent with the submission email (it is deliberately not stored in this repository).
+
+The demo runs with `DEMO_MODE=true`. Every email the app sends (requests, signing invitations, reminders, signed
+copies) appears under **Email log** in the sidebar, with an **Open client link** button. Reviewers can act as the
+client without an inbox. All names, matters and documents are fictional.
+
+## Reviewer walkthrough (about 10 minutes)
+
+1. **Dashboard.** Open matters, items needing review, signatures in progress, deadlines this week, upcoming dates
+   and recent activity.
+2. **Matters.** Search, filter (status, priority, practice area), sort, then open **MAT-2026-014**. Edit the matter
+   (status, priority, key dates and deadlines), add a task, complete it, and add an internal note. Each change
+   appears in the **Activity timeline**.
+3. **Documents.** In the matter, use **Upload document** (any PDF), preview it, upload a new version and open the
+   version history. The sidebar **Documents** page and the top-bar search (`Ctrl K`) find documents across all
+   matters.
+4. **Client document request.** **Document requests → Request document**. Then **Email log → Open client link** and
+   upload a PDF as the client. Back in the matter: **Review → Request changes** (the client gets a new link and your
+   note), upload the correction from the new email, then **Accept**.
+5. **Client signing.** On a document, **… → Request signature**: click the page where the signature goes, adjust the
+   field, **Send**. From the email log, open the signing link: review the pages, **Continue to sign**, type or draw a
+   signature, accept the consent and **Sign**. The matter shows **Sent → Viewed → Started → Signed** with times,
+   the stamped PDF is stored as a new version, and **Evidence** shows signer, IP, browser and SHA-256 hashes.
+6. **Admin signing.** On any unsigned document, including a client upload, use **… → Sign as Eleanor Vance**.
+7. **Notifications.** The bell and the **Notifications** page show client uploads and signatures.
+8. **Secure links.** Reopen a used, replaced, revoked or cancelled link: each shows a clear explanation and no
+   longer accepts actions.
+
+## How the assignment maps to the app
+
+| Requirement              | Where                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| Firm workspace           | Admin sign-in (Argon2id, server-side sessions), dashboard, sidebar                          |
+| Matter management        | Matters list and detail: create, edit, archive/restore, status, priority, key dates         |
+| Tasks & notes            | Matter detail: tasks (due dates, overdue, done) and internal notes                          |
+| Search & filters         | Matters, clients and documents pages, plus global search over all three                     |
+| Document library         | Upload, preview, download and immutable versions in each matter                             |
+| Client document requests | Secure upload links; uploads become versions of the request's document                      |
+| Document review          | Review dialog: accept or request changes; outstanding counts on the dashboard               |
+| Matter activity          | Dated, append-only activity timeline per matter                                             |
+| Admin signing            | "Sign as …" on any unsigned version, including client uploads                               |
+| Client signing           | `/sign/<token>`: review, type/draw, consent, sign; no account                               |
+| Email delivery           | Transactional outbox: invitations, reminders, changes requested, signed copy (PDF attached) |
+| Signature progress       | Sent → Viewed → Started → Signed, with timestamps, in the matter and dashboard              |
+| Notifications            | In-app bell and page; firm notice emails                                                    |
+| Signed records           | Stamped PDF and certificate page as a new version, plus evidence row (hashes, IP, UA)       |
+| Secure links             | Hashed tokens, 14-day expiry, revocation, single use, scoped to one action                  |
+| Scope                    | One signer per PDF version (database index), no client accounts, no external signing        |
 
 ## Stack
 
-- Next.js (App Router) + TypeScript
-- Tailwind CSS + customised shadcn/ui (Radix), Lucide icons
-- PostgreSQL 17 + Prisma 7 (pg driver adapter)
+- Next.js 16 (App Router) + React 19 + TypeScript
+- Tailwind CSS 4 + customised shadcn/ui (Radix), Lucide icons
+- PostgreSQL 17 + Prisma 7 (pg driver adapter); integrity rules as SQL triggers and constraints
 - Own admin session auth (Argon2id, hashed opaque sessions, Origin-checked mutations)
-- TanStack Query (client data), React Hook Form + Zod (forms and API validation, shared schemas)
+- TanStack Query, React Hook Form + Zod (shared schemas for forms and API validation)
 - Private Supabase Storage with short-lived signed URLs (local-disk driver for development and tests)
-- pdf-lib (server-side PDF validation), react-pdf (in-app preview); signature_pad _(signing milestones)_
-- Email outbox with console / Resend providers _(M7)_
+- pdf-lib (validation and stamping), react-pdf (preview and field placement)
+- Email outbox with console and Resend providers
 - Vitest, Playwright, GitHub Actions, Vercel
 
 ## Getting started
@@ -117,7 +167,7 @@ tests/             unit/ · integration/ (PostgreSQL) · e2e/
 
 Route handlers stay thin: authenticate, validate, call a service. Services own transactions and write audit events.
 
-## Architecture (M2)
+## Architecture
 
 - **Route handlers** (`src/app/api`) are thin: they authenticate, validate input with the shared Zod schemas
   (`src/lib/validation.ts`) and call a service. Errors become JSON `{ error: { message, code, fieldErrors } }` with
@@ -128,7 +178,7 @@ Route handlers stay thin: authenticate, validate, call a service. Services own t
   data through the same JSON API with TanStack Query, so there is one data path with one set of checks. Lists keep
   search, filters, sort and page in the URL; search, filtering and pagination run in SQL.
 
-## Documents (M3)
+## Documents
 
 Each matter has a document library. A **document** is the logical file (title, category); a **version** is one
 immutable PDF. Uploading a replacement adds version _n + 1_; earlier versions are never changed or deleted
@@ -173,7 +223,7 @@ variables (and optionally `MAX_UPLOAD_MB`, default 25).
 
 **Preview:** react-pdf renders pages to canvas in a dialog; its worker is bundled with the app (no CDN).
 
-## Client document requests (M4)
+## Client document requests
 
 The firm asks the client for a document (title, instructions, optional due date, category). Creating the request
 creates its (still empty) client document, a secure upload link and the invitation email in one transaction.
@@ -193,7 +243,7 @@ creates its (still empty) client document, a secure upload link and the invitati
   correction becomes version 2 of the same document.
 - **Follow-up**: Send reminder (same link, at most once a day), Resend link (old link revoked), Cancel (link revoked).
 
-## Electronic signatures (M5)
+## Electronic signatures
 
 One signer per PDF version (a partial unique index). From a document's **…** menu:
 
@@ -221,7 +271,7 @@ The workspace **Signatures** section shows progress (Sent → Viewed → Started
 reminder**, **Resend link** (old link revoked, expiry extended), **Revoke**, the signed-copy download and an
 **Evidence** view with all hashes.
 
-## Email and notifications (M6)
+## Email and notifications
 
 - **Outbox** (`src/server/email`): every email is written in the same transaction as the change that causes it.
   Client links are stored only **AES-256-GCM encrypted** (`APP_ENCRYPTION_KEY`, key version recorded); bodies hold a
@@ -299,7 +349,7 @@ listed under "Still enforced by services" below):
 
 **Still enforced by services, not the database:** which administrator is allowed to act (authentication and
 authorisation), version numbers increasing without gaps, storage-side guarantees (create-only writes, stored-hash
-verification, orphan cleanup — M6/M9), and the timing of when a claim is acquired. The database cannot know a
+verification, orphan cleanup), and the timing of when a claim is acquired. The database cannot know a
 caller's identity beyond the claim, lease and session it proves.
 
 **Operational notes for services:**
@@ -333,7 +383,8 @@ Vercel (app) + Supabase (database and storage). Local development and CI need no
    (`npm run storage:supabase:setup`), Data API disabled. To give reviewers the demo data and login, run
    `npm run db:supabase:seed` (uses the admin email/password from `.env.local`).
 2. **Vercel** → import the GitHub repository, framework Next.js, then set the environment variables:
-   `APP_URL` (the deployment URL), `DATABASE_URL` (transaction pooler, port **6543** — not `DIRECT_URL`, which the
+   `APP_URL` (the public URL, used for links in emails; if it is missing, Vercel's production domain is used, never
+   localhost), `DATABASE_URL` (transaction pooler, port **6543** — not `DIRECT_URL`, which the
    build does not need) and `DATABASE_SSL_CA`, `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=docket-documents`, `APP_ENCRYPTION_KEY`, `DEMO_MODE=true`,
    and either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM` or `EMAIL_PROVIDER=console` (emails then
@@ -341,7 +392,7 @@ Vercel (app) + Supabase (database and storage). Local development and CI need no
 3. **Resend**: without a verified domain, Resend only delivers to the account owner's address — keep
    `DEMO_MODE=true` so reviewers use the email log.
 
-## Demo walkthrough
+## Demo walkthrough (short version)
 
 Sign in as the seeded administrator and open **MAT-2026-014**:
 
@@ -370,18 +421,22 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
   admin signing with session), the email outbox (link encryption, concurrent processors, retries, cancellation) and
   notifications. Storage uses the local driver in a temporary folder; emails a recording provider.
 - **End-to-end** (`npm run build && npm run test:e2e`): Playwright drives the production build in Chrome through
-  sign-in, dashboard, creating a client and a matter, tasks, notes, search and filters, sign-out (the old session is
+  sign-in, dashboard, creating a client and a matter, tasks, notes, search and filters (including the Documents page and
+  document results in global search), sign-out (the old session is
   then rejected), a phone-sized layout, the document journey (upload, preview, download, new version, history,
   previous version), the request journey (request → client upload → changes requested → re-upload → accept), the
   signing journeys (field placement → client draws and signs → admin downloads the stamped PDF; admin typed
   signature) and notifications plus the demo email log. It resets and seeds `docket_test` itself; `docket_dev` is never touched.
 
+Current totals: 77 unit, 224 integration and 25 end-to-end tests. CI (GitHub Actions) runs format, lint, typecheck,
+build and all three suites against a fresh PostgreSQL 17 service on every push.
+
 ## Decisions and limitations
 
-- **One administrator, no registration.** Client accounts are out of scope; clients will act through secure links.
+- **One administrator, no registration.** Client accounts are out of scope; clients act through secure links.
 - **Archive, never delete.** Archived matters are read-only and hidden from default lists; restoring is possible.
   A client can be archived only once none of its matters are active, and archived clients cannot get new matters.
-- **A matter's client is fixed** after it is opened (signature requests will be bound to it).
+- **A matter's client is fixed** after it is opened (requests and signatures are bound to it).
 - **Matter references** (`MAT-YYYY-NNN`) are assigned by the server from a per-year counter inside the creation
   transaction; concurrent creations get distinct, consecutive numbers.
 - **Activity is per matter.** Matter, task and note changes appear in the timeline (`TASK_UPDATED` and
@@ -392,8 +447,8 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
   would be the next step for much larger data.
 - **Login throttling** checks and then records attempts, so a burst of simultaneous requests can exceed the limit by
   a few attempts; the client IP is taken from `X-Forwarded-For` as set by the hosting proxy.
-- The sidebar's **Documents** entry stays "Soon" — documents are managed inside each matter (a firm-wide document
-  index is not part of the assignment).
+- **Documents page:** a firm-wide, searchable index of documents in active matters; preview, versions and signing
+  stay inside each matter, where the context lives.
 - **Signing:** rotated pages are refused rather than supported; the signature is a visual, evidenced stamp (hashes,
   certificate page, audit trail), not a cryptographic PAdES/X.509 signature. The signer's IP comes from
   `X-Forwarded-For` (`0.0.0.0` when absent, e.g. local development). A failed stamping leaves its claim to expire
@@ -401,7 +456,8 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
 - **Email:** delivery after each action is best effort (`after()`); anything missed waits for the next "Send pending
   emails" or the daily cron (Vercel's free plan allows one cron run per day). Resend needs a verified domain to email
   anyone but the account owner.
-- **Documents:** no deletion (versions are immutable; archiving documents comes with the review workflow). Stale
+- **Documents:** no deletion or per-document archiving (versions are immutable; archiving the matter hides its
+  documents). Stale
   uploads are cleaned up when the next upload starts rather than by a scheduled job; a file whose clean-up fails
   stays as an unreferenced object (logged). Uploads larger than the limit are refused before a URL is issued, and
   Supabase enforces the bucket limit too. The local storage driver is for development and tests only.
