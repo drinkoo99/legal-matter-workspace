@@ -1,0 +1,10 @@
+# Normalise text to LF; treat media as binary
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
+*.woff2 binary
+
+# Approved Google Stitch exports: kept byte-for-byte, excluded from whitespace checks and language stats
+design/** -whitespace linguist-vendored

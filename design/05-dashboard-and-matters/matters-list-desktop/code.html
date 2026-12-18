@@ -1,0 +1,674 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matters — Docket | Vale &amp; Hart LLP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0D5C57',
+        'success': '#166534',
+        'success-container': '#ECFDF3',
+        'on-success-container': '#14532D',
+        'warning': '#92400E',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1E40AF',
+        'info-container': '#EFF6FF',
+        'on-info-container': '#1E3A8A',
+        'danger': '#991B1B',
+        'danger-container': '#FEF2F2',
+        'on-danger-container': '#7F1D1D',
+        'light-primary': '#0D5C57',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E6F0EF',
+        'light-on-primary-container': '#09413D',
+        'light-secondary': '#4A5565',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F1EFEA',
+        'light-on-secondary-container': '#111C2D',
+        'light-background': '#F9F8F5',
+        'light-on-background': '#111C2D',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#111C2D',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F9F8F5',
+        'light-surface-container': '#F3F1EC',
+        'light-surface-container-high': '#EAE7E0',
+        'light-on-surface-variant': '#4A5565',
+        'light-outline': '#717985',
+        'light-outline-variant': '#E5E2DC',
+        'light-error': '#991B1B',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEF2F2',
+        'light-on-error-container': '#7F1D1D',
+        'dark-primary': '#76C7C0',
+        'dark-on-primary': '#042927',
+        'dark-primary-container': '#0D4743',
+        'dark-on-primary-container': '#C8ECE8',
+        'dark-secondary': '#B0BAC7',
+        'dark-on-secondary': '#1B2432',
+        'dark-secondary-container': '#242E3E',
+        'dark-on-secondary-container': '#E2E8F0',
+        'dark-background': '#0D1520',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#131D2B',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-container-lowest': '#0A1019',
+        'dark-surface-container-low': '#131D2B',
+        'dark-surface-container': '#1A2536',
+        'dark-surface-container-high': '#233044',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#263347',
+        'dark-error': '#FCA5A5',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Newsreader"', 'sans-serif'],
+        'headline': ['"Newsreader"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 20;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Sidebar (Matters Active) -->
+    <aside id="app-sidebar" class="w-60 bg-light-surface border-r border-light-outline-variant hidden lg:flex flex-col justify-between min-h-[1024px] shrink-0" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div>
+        <div class="h-14 px-5 flex items-center justify-between border-b border-light-outline-variant">
+          <a href="#" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0 text-light-primary">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="4" stroke="currentColor" stroke-width="1.6"></rect>
+              <path d="M7.5 8H16.5M7.5 12H14M7.5 16H11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+            </svg>
+            <div class="flex flex-col">
+              <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface leading-none tracking-tight">Docket</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant mt-0.5">Vale &amp; Hart LLP</span>
+            </div>
+          </a>
+        </div>
+
+        <nav aria-label="Main navigation" class="p-3 flex flex-col gap-1">
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded-sm bg-light-primary-container text-light-on-primary-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[19px] text-light-primary" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Matters</span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">business</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Clients</span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[19px]" aria-hidden="true">description</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Documents</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[19px]" aria-hidden="true">notifications</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Notifications</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-surface-container-high text-light-on-surface tabular-nums">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">4</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-light-outline-variant flex flex-col gap-1">
+        <a href="#" class="flex items-center gap-3 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[19px]" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+        </a>
+        <div class="mt-1 px-3 py-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md">EV</span>
+          </div>
+          <div class="min-w-0">
+            <p data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface truncate">Eleanor Vance</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant truncate">Administrator</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Navigation Bar -->
+      <header class="sticky top-0 z-20 h-14 bg-light-surface border-b border-light-outline-variant px-4 sm:px-8 flex items-center justify-between gap-4">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 min-w-0">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Matters</span>
+        </nav>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="relative hidden md:block w-64 lg:w-72">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" aria-label="Global search" placeholder="Search matters, clients, docs..." class="w-full h-9 pl-9 pr-12 rounded-sm bg-light-surface-container-low border border-light-outline-variant font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none px-1 py-0.5 rounded-xs border border-light-outline-variant bg-light-surface">⌘K</span>
+          </div>
+
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="View notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Unread notifications" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-light-primary"></span>
+          </button>
+
+          <button type="button" aria-label="Account menu for Eleanor Vance" class="inline-flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-sm hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+            <span class="w-7 h-7 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">EV</span>
+            </span>
+            <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Matters Content -->
+      <main class="flex-1 px-4 sm:px-8 py-8 max-w-[1200px] w-full mx-auto flex flex-col gap-6">
+
+        <!-- Page Header -->
+        <section aria-labelledby="matters-heading" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-light-outline-variant pb-5">
+          <div class="flex items-baseline gap-3">
+            <h1 id="matters-heading" data-design-text-token="display-lg" class="font-headline text-display-lg text-light-on-surface">Matters</h1>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant tabular-nums">12 open</span>
+          </div>
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-on-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change self-start sm:self-auto">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">New Matter</span>
+          </button>
+        </section>
+
+        <!-- Single-Line Filter Bar -->
+        <section aria-label="Filter matters" class="flex flex-wrap lg:flex-nowrap items-center gap-3">
+          <div class="relative flex-1 min-w-[220px]">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" aria-label="Search by reference, title or client" placeholder="Search by reference, title or client" class="w-full h-9 pl-9 pr-3 rounded-sm bg-light-surface border border-light-outline-variant font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+          </div>
+
+          <select aria-label="Filter by status" class="h-9 px-3 pr-8 rounded-sm bg-light-surface border border-light-outline-variant font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+            <option>Status: All</option>
+            <option>Open</option>
+            <option>On hold</option>
+            <option>Closed</option>
+          </select>
+
+          <select aria-label="Filter by priority" class="h-9 px-3 pr-8 rounded-sm bg-light-surface border border-light-outline-variant font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+            <option>Priority: All</option>
+            <option>Urgent</option>
+            <option>High</option>
+            <option>Medium</option>
+            <option>Low</option>
+          </select>
+
+          <select aria-label="Filter by practice area" class="h-9 px-3 pr-8 rounded-sm bg-light-surface border border-light-outline-variant font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+            <option>Practice area: All</option>
+            <option>Commercial Real Estate</option>
+            <option>Commercial</option>
+            <option>Corporate</option>
+            <option>Employment</option>
+            <option>Intellectual Property</option>
+          </select>
+
+          <button id="show-archived-toggle" type="button" role="switch" aria-checked="false" class="inline-flex items-center gap-2 h-9 px-2.5 rounded-sm border border-light-outline-variant bg-light-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary shrink-0 transition-colors duration-state-change">
+            <span class="w-8 h-4 rounded-full bg-light-surface-container-high border border-light-outline-variant p-0.5 flex items-center transition-colors">
+              <span class="w-3 h-3 rounded-full bg-light-outline"></span>
+            </span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface whitespace-nowrap">Show archived</span>
+          </button>
+        </section>
+
+        <!-- Matters Table -->
+        <section aria-label="Matters table" class="bg-light-surface border border-light-outline-variant rounded-md overflow-hidden">
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto lg:overflow-visible">
+            <table class="w-full lg:table-fixed border-collapse text-left">
+              <colgroup>
+                <col class="w-[13%]">
+                <col class="w-[23%]">
+                <col class="w-[20%]">
+                <col class="w-[11%]">
+                <col class="w-[10%]">
+                <col class="w-[10%]">
+                <col class="w-[8%]">
+                <col class="w-[5%]">
+              </colgroup>
+              <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th scope="col" class="py-2.5 px-3 text-light-on-surface-variant">
+                    <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+                      <span data-design-text-token="label-md">Reference</span>
+                      <span class="material-symbols-outlined text-[14px]" aria-hidden="true">unfold_more</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-2.5 px-2.5 text-light-on-surface-variant">
+                    <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+                      <span data-design-text-token="label-md">Matter</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-2.5 px-2.5 text-light-on-surface-variant">
+                    <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+                      <span data-design-text-token="label-md">Client</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-2.5 px-2.5 text-light-on-surface-variant">
+                    <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+                      <span data-design-text-token="label-md">Status</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-2.5 px-2.5 text-light-on-surface-variant">
+                    <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+                      <span data-design-text-token="label-md">Priority</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-2.5 px-2.5 text-light-on-surface-variant">
+                    <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+                      <span data-design-text-token="label-md">Deadline</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-2.5 px-2.5 text-light-on-surface-variant">
+                    <button type="button" class="inline-flex items-center gap-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">
+                      <span data-design-text-token="label-md">Updated</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="py-2.5 px-3 text-right text-light-on-surface-variant">
+                    <span data-design-text-token="label-md" class="font-label text-label-md sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant">
+                <!-- Row 1 -->
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">MAT-2026-014</span>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <a href="#" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface font-medium hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">Commercial Lease Agreement</a>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Northstar Properties Ltd.</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span role="status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-light-surface text-light-on-surface border border-light-outline-variant">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Open</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1 text-warning">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">flag</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">High</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-warning">22 Dec 2026</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">16 Dec 2026</span>
+                  </td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <div class="inline-block relative">
+                      <button type="button" aria-label="Actions for MAT-2026-014" aria-expanded="false" class="matter-more-btn p-1 rounded-xs text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                      </button>
+                      <div role="menu" hidden class="matter-more-menu flex flex-col absolute right-0 top-full mt-1 w-36 bg-light-surface border border-light-outline-variant rounded-sm py-1 z-30 text-left">
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Open</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Edit</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-danger hover:bg-danger-container">Archive</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Row 2 -->
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">MAT-2026-012</span>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <a href="#" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface font-medium hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">Supplier Framework Agreement</a>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Halcyon Foods Ltd.</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span role="status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-light-surface text-light-on-surface border border-light-outline-variant">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Open</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1 text-light-on-surface-variant">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">flag</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Medium</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">18 Dec 2026</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">16 Dec 2026</span>
+                  </td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <div class="inline-block relative">
+                      <button type="button" aria-label="Actions for MAT-2026-012" aria-expanded="false" class="matter-more-btn p-1 rounded-xs text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                      </button>
+                      <div role="menu" hidden class="matter-more-menu flex flex-col absolute right-0 top-full mt-1 w-36 bg-light-surface border border-light-outline-variant rounded-sm py-1 z-30 text-left">
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Open</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Edit</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-danger hover:bg-danger-container">Archive</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Row 3 -->
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">MAT-2026-011</span>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <a href="#" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface font-medium hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">Share Purchase</a>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Halcyon Foods Ltd.</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span role="status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-light-surface text-light-on-surface border border-light-outline-variant">
+                      <span class="w-1.5 h-1.5 rounded-full bg-warning" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">On hold</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1 text-warning">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">flag</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">High</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">10 Jan 2027</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">12 Dec 2026</span>
+                  </td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <div class="inline-block relative">
+                      <button type="button" aria-label="Actions for MAT-2026-011" aria-expanded="false" class="matter-more-btn p-1 rounded-xs text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                      </button>
+                      <div role="menu" hidden class="matter-more-menu flex flex-col absolute right-0 top-full mt-1 w-36 bg-light-surface border border-light-outline-variant rounded-sm py-1 z-30 text-left">
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Open</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Edit</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-danger hover:bg-danger-container">Archive</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Row 4 -->
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">MAT-2026-009</span>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <a href="#" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface font-medium hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">Senior Hire Employment Contract</a>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Brightwell Studio Ltd.</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span role="status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-light-surface text-light-on-surface border border-light-outline-variant">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Open</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1 text-light-on-surface-variant">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">flag</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Low</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">15 Jan 2027</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">15 Dec 2026</span>
+                  </td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <div class="inline-block relative">
+                      <button type="button" aria-label="Actions for MAT-2026-009" aria-expanded="false" class="matter-more-btn p-1 rounded-xs text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                      </button>
+                      <div role="menu" hidden class="matter-more-menu flex flex-col absolute right-0 top-full mt-1 w-36 bg-light-surface border border-light-outline-variant rounded-sm py-1 z-30 text-left">
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Open</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Edit</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-danger hover:bg-danger-container">Archive</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Row 5 -->
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">MAT-2026-007</span>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <a href="#" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface font-medium hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">Trademark Registration</a>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Okoro &amp; Daughters</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span role="status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xs bg-light-surface text-light-on-surface border border-light-outline-variant">
+                      <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Open</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1 text-light-on-surface-variant">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">flag</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Medium</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface">30 Jan 2027</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">09 Dec 2026</span>
+                  </td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <div class="inline-block relative">
+                      <button type="button" aria-label="Actions for MAT-2026-007" aria-expanded="false" class="matter-more-btn p-1 rounded-xs text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                      </button>
+                      <div role="menu" hidden class="matter-more-menu flex flex-col absolute right-0 top-full mt-1 w-36 bg-light-surface border border-light-outline-variant rounded-sm py-1 z-30 text-left">
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Open</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Edit</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-danger hover:bg-danger-container">Archive</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Row 6 -->
+                <tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">MAT-2026-003</span>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <a href="#" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface font-medium hover:text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-xs">Property Acquisition</a>
+                  </td>
+                  <td class="py-3 px-2.5">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Northstar Properties Ltd.</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span role="status" class="inline-flex items-center px-2 py-0.5 rounded-xs bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Closed</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1 text-light-on-surface-variant">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">flag</span>
+                      <span data-design-text-token="label-md" class="font-label text-label-md">Low</span>
+                    </span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">—</span>
+                  </td>
+                  <td class="py-3 px-2.5 whitespace-nowrap tabular-nums">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">28 Nov 2026</span>
+                  </td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <div class="inline-block relative">
+                      <button type="button" aria-label="Actions for MAT-2026-003" aria-expanded="false" class="matter-more-btn p-1 rounded-xs text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
+                      </button>
+                      <div role="menu" hidden class="matter-more-menu flex flex-col absolute right-0 top-full mt-1 w-36 bg-light-surface border border-light-outline-variant rounded-sm py-1 z-30 text-left">
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Open</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-light-on-surface hover:bg-light-surface-container">Edit</button>
+                        <button type="button" role="menuitem" class="w-full text-left px-3 py-1.5 font-body text-body-sm text-danger hover:bg-danger-container">Archive</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Table Footer Pagination -->
+          <div class="bg-light-surface border-t border-light-outline-variant px-4 py-3 flex items-center justify-between gap-4">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Showing 6 of 12</span>
+            <div class="flex items-center gap-2">
+              <button type="button" disabled class="px-3 py-1.5 rounded-sm bg-light-surface border border-light-outline-variant text-light-on-surface-variant opacity-50 cursor-not-allowed">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Previous</span>
+              </button>
+              <button type="button" class="px-3 py-1.5 rounded-sm bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-md" class="font-label text-label-md">Next</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var btns = document.querySelectorAll('.matter-more-btn');
+      btns.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var menu = btn.parentElement.querySelector('.matter-more-menu');
+          var isOpen = !menu.hidden;
+          document.querySelectorAll('.matter-more-menu').forEach(function (m) { m.hidden = true; });
+          document.querySelectorAll('.matter-more-btn').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+          if (!isOpen) {
+            menu.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+
+      document.addEventListener('click', function () {
+        document.querySelectorAll('.matter-more-menu').forEach(function (m) { m.hidden = true; });
+        document.querySelectorAll('.matter-more-btn').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+      });
+
+      var toggle = document.getElementById('show-archived-toggle');
+      if (toggle) {
+        toggle.addEventListener('click', function () {
+          var checked = toggle.getAttribute('aria-checked') === 'true';
+          toggle.setAttribute('aria-checked', String(!checked));
+        });
+      }
+    })();
+  </script>
+
+
+
+</body></html>
