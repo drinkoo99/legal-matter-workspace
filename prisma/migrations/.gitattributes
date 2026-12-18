@@ -1,0 +1,3 @@
+# Migration files are stored byte-for-byte: Prisma compares their SHA-256 with the checksum
+# recorded when they were applied, so line endings must never be converted.
+*.sql -text -whitespace

@@ -12,8 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Project ignores: archived Stitch exports and test output.
+    // Project ignores: archived Stitch exports, generated Prisma client and test output.
     "design/**",
+    "src/generated/**",
     "coverage/**",
   ]),
 ]);

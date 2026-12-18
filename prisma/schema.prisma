@@ -1,0 +1,660 @@
+// Docket data model (M1, proposal v4).
+// Rules Prisma cannot express (CHECK constraints and triggers) live in the SQL of the
+// initial migration and are covered by tests in tests/integration.
+// All references use ON DELETE RESTRICT / ON UPDATE RESTRICT unless noted.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────── Enums ─────────
+
+enum MatterStatus {
+  OPEN
+  ON_HOLD
+  CLOSED
+
+  @@map("matter_status")
+}
+
+enum MatterPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+
+  @@map("matter_priority")
+}
+
+enum DocumentCategory {
+  LEASE
+  CORPORATE
+  DUE_DILIGENCE
+  ENGAGEMENT
+  CORRESPONDENCE
+  OTHER
+
+  @@map("document_category")
+}
+
+enum DocumentOrigin {
+  FIRM
+  CLIENT
+
+  @@map("document_origin")
+}
+
+enum VersionKind {
+  ORIGINAL
+  CLIENT_UPLOAD
+  SIGNED
+
+  @@map("version_kind")
+}
+
+enum UploadPurpose {
+  FIRM_DOCUMENT
+  CLIENT_REQUEST
+
+  @@map("upload_purpose")
+}
+
+enum UploadStatus {
+  PENDING
+  VALIDATING
+  FINALIZED
+  REJECTED
+  EXPIRED
+
+  @@map("upload_status")
+}
+
+enum DocumentRequestStatus {
+  REQUESTED
+  SUBMITTED
+  NEEDS_REVIEW
+  CHANGES_REQUESTED
+  ACCEPTED
+  CANCELLED
+
+  @@map("document_request_status")
+}
+
+enum SignatureRequestStatus {
+  SENT
+  VIEWED
+  STARTED
+  SIGNED
+  REVOKED
+
+  @@map("signature_request_status")
+}
+
+enum SignerType {
+  CLIENT
+  ADMIN
+
+  @@map("signer_type")
+}
+
+enum SignatureMethod {
+  TYPED
+  DRAWN
+
+  @@map("signature_method")
+}
+
+enum TokenPurpose {
+  SIGN
+  UPLOAD
+  SIGNED_COPY_DOWNLOAD
+
+  @@map("token_purpose")
+}
+
+enum ActorType {
+  ADMIN
+  CLIENT
+  SYSTEM
+
+  @@map("actor_type")
+}
+
+enum EmailStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+
+  @@map("email_status")
+}
+
+enum EmailTemplate {
+  SIGNATURE_INVITATION
+  SIGNATURE_REMINDER
+  SIGNED_COPY
+  DOCUMENT_REQUEST
+  DOCUMENT_REQUEST_REMINDER
+  CHANGES_REQUESTED
+  ADMIN_UPLOAD_RECEIVED
+  ADMIN_DOCUMENT_SIGNED
+
+  @@map("email_template")
+}
+
+enum ActivityType {
+  MATTER_CREATED
+  MATTER_UPDATED
+  MATTER_ARCHIVED
+  TASK_CREATED
+  TASK_COMPLETED
+  TASK_REOPENED
+  NOTE_ADDED
+  DOCUMENT_UPLOADED
+  DOCUMENT_VERSION_ADDED
+  DOCUMENT_ARCHIVED
+  REQUEST_CREATED
+  REQUEST_SUBMITTED
+  REQUEST_VALIDATION_FAILED
+  REQUEST_READY_FOR_REVIEW
+  REQUEST_ACCEPTED
+  REQUEST_CHANGES_REQUESTED
+  REQUEST_CANCELLED
+  REQUEST_REMINDER_SENT
+  SIGNATURE_SENT
+  SIGNATURE_VIEWED
+  SIGNATURE_STARTED
+  SIGNATURE_SIGNED
+  SIGNATURE_REVOKED
+  SIGNATURE_REMINDER_SENT
+  LINK_REISSUED
+
+  @@map("activity_type")
+}
+
+// ───────── Auth ─────────
+
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  name         String
+  passwordHash String    @map("password_hash")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions            AdminSession[]
+  mattersCreated      Matter[]
+  tasksCreated        Task[]
+  notes               Note[]
+  versionsUploaded    DocumentVersion[]
+  uploadSessions      UploadSession[]
+  documentRequests    DocumentRequest[]
+  signaturesAsSigner  SignatureRequest[] @relation("AdminSigner")
+  signaturesRequested SignatureRequest[] @relation("SignatureRequester")
+  activity            ActivityEvent[]
+
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id            String    @id @default(uuid()) @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  adminUserId   String    @map("admin_user_id") @db.Uuid
+  rotatedFromId String?   @map("rotated_from_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  idleExpiresAt DateTime  @map("idle_expires_at") @db.Timestamptz(3)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ip            String?   @db.Inet
+  userAgent     String?   @map("user_agent")
+
+  adminUser   AdminUser          @relation(fields: [adminUserId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  rotatedFrom AdminSession?      @relation("Rotation", fields: [rotatedFromId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  rotatedTo   AdminSession[]     @relation("Rotation")
+  signatures  SignatureRequest[]
+
+  @@unique([id, adminUserId])
+  @@index([adminUserId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model LoginAttempt {
+  id          String   @id @default(uuid()) @db.Uuid
+  keyHash     String   @map("key_hash") @db.Char(64)
+  succeeded   Boolean
+  attemptedAt DateTime @default(now()) @map("attempted_at") @db.Timestamptz(3)
+
+  @@index([keyHash, attemptedAt])
+  @@map("login_attempts")
+}
+
+// ───────── Clients & matters ─────────
+
+model Client {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  contactName  String    @map("contact_name")
+  contactTitle String?   @map("contact_title")
+  email        String
+  phone        String?
+  address      String?
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  matters Matter[]
+
+  @@index([name])
+  @@map("clients")
+}
+
+model MatterReferenceCounter {
+  year      Int @id
+  lastValue Int @map("last_value")
+
+  @@map("matter_reference_counters")
+}
+
+model Matter {
+  id           String         @id @default(uuid()) @db.Uuid
+  reference    String         @unique
+  title        String
+  description  String?
+  practiceArea String         @map("practice_area")
+  status       MatterStatus   @default(OPEN)
+  priority     MatterPriority @default(MEDIUM)
+  openedOn     DateTime       @map("opened_on") @db.Date
+  clientId     String         @map("client_id") @db.Uuid
+  createdById  String         @map("created_by_id") @db.Uuid
+  archivedAt   DateTime?      @map("archived_at") @db.Timestamptz(3)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy AdminUser @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  keyDates         MatterKeyDate[]
+  tasks            Task[]
+  notes            Note[]
+  documents        Document[]
+  documentRequests DocumentRequest[]
+  uploadSessions   UploadSession[]
+  clientSigners    SignatureRequest[] @relation("MatterClientSigner")
+  activity         ActivityEvent[]
+  emails           EmailOutbox[]
+
+  @@unique([id, clientId])
+  @@index([status, priority])
+  @@index([clientId])
+  @@map("matters")
+}
+
+model MatterKeyDate {
+  id         String   @id @default(uuid()) @db.Uuid
+  matterId   String   @map("matter_id") @db.Uuid
+  label      String
+  date       DateTime @db.Date
+  isDeadline Boolean  @default(false) @map("is_deadline")
+
+  matter Matter @relation(fields: [matterId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([matterId, date])
+  @@map("matter_key_dates")
+}
+
+model Task {
+  id          String    @id @default(uuid()) @db.Uuid
+  matterId    String    @map("matter_id") @db.Uuid
+  title       String
+  dueOn       DateTime? @map("due_on") @db.Date
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  matter    Matter    @relation(fields: [matterId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  createdBy AdminUser @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  activity  ActivityEvent[]
+
+  @@unique([matterId, id])
+  @@index([matterId, completedAt])
+  @@map("tasks")
+}
+
+model Note {
+  id        String   @id @default(uuid()) @db.Uuid
+  matterId  String   @map("matter_id") @db.Uuid
+  body      String
+  authorId  String   @map("author_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  matter Matter    @relation(fields: [matterId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  author AdminUser @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([matterId, createdAt])
+  @@map("notes")
+}
+
+// ───────── Documents ─────────
+
+model Document {
+  id         String           @id @default(uuid()) @db.Uuid
+  matterId   String           @map("matter_id") @db.Uuid
+  title      String
+  category   DocumentCategory
+  origin     DocumentOrigin
+  archivedAt DateTime?        @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  matter Matter @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  versions          DocumentVersion[]
+  documentRequest   DocumentRequest?
+  uploadSessions    UploadSession[]
+  signatureRequests SignatureRequest[]
+  activity          ActivityEvent[]
+
+  @@unique([matterId, id])
+  @@index([matterId])
+  @@map("documents")
+}
+
+// IMMUTABLE: a trigger rejects every UPDATE and DELETE.
+model DocumentVersion {
+  id                String      @id @default(uuid()) @db.Uuid
+  matterId          String      @map("matter_id") @db.Uuid
+  documentId        String      @map("document_id") @db.Uuid
+  versionNumber     Int         @map("version_number")
+  kind              VersionKind
+  storageKey        String      @unique @map("storage_key")
+  fileName          String      @map("file_name")
+  mimeType          String      @map("mime_type")
+  sizeBytes         Int         @map("size_bytes")
+  sha256            String      @db.Char(64)
+  pageCount         Int         @map("page_count")
+  uploadedByType    ActorType   @map("uploaded_by_type")
+  uploadedByAdminId String?     @map("uploaded_by_admin_id") @db.Uuid
+  parentVersionId   String?     @map("parent_version_id") @db.Uuid
+  documentRequestId String?     @map("document_request_id") @db.Uuid
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  document        Document         @relation(fields: [matterId, documentId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  uploadedByAdmin AdminUser?       @relation(fields: [uploadedByAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  parentVersion   DocumentVersion? @relation("SignedFrom", fields: [documentId, parentVersionId], references: [documentId, id], onDelete: Restrict, onUpdate: Restrict)
+  documentRequest DocumentRequest? @relation(fields: [documentId, documentRequestId], references: [documentId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  childVersions      DocumentVersion[]  @relation("SignedFrom")
+  finalizedBySession UploadSession?
+  signatureSources   SignatureRequest[] @relation("SignSource")
+  signedOutputOf     SignatureRequest?  @relation("SignOutput")
+  emailAttachments   EmailOutbox[]
+
+  @@unique([documentId, versionNumber])
+  @@unique([documentId, id])
+  @@unique([matterId, id])
+  @@unique([matterId, documentId, id])
+  @@index([documentRequestId])
+  @@map("document_versions")
+}
+
+model UploadSession {
+  id                 String        @id @default(uuid()) @db.Uuid
+  purpose            UploadPurpose
+  status             UploadStatus  @default(PENDING)
+  stagingKey         String        @unique @map("staging_key")
+  finalStorageKey    String?       @unique @map("final_storage_key")
+  declaredFileName   String        @map("declared_file_name")
+  declaredSizeBytes  Int           @map("declared_size_bytes")
+  matterId           String        @map("matter_id") @db.Uuid
+  documentId         String?       @map("document_id") @db.Uuid
+  documentRequestId  String?       @map("document_request_id") @db.Uuid
+  accessTokenId      String?       @map("access_token_id") @db.Uuid
+  createdByAdminId   String?       @map("created_by_admin_id") @db.Uuid
+  finalizedVersionId String?       @unique @map("finalized_version_id") @db.Uuid
+  rejectionReason    String?       @map("rejection_reason")
+  leaseOwner         String?       @map("lease_owner") @db.Uuid
+  leaseExpiresAt     DateTime?     @map("lease_expires_at") @db.Timestamptz(3)
+  expiresAt          DateTime      @map("expires_at") @db.Timestamptz(3)
+  claimedAt          DateTime?     @map("claimed_at") @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  finalizedAt        DateTime?     @map("finalized_at") @db.Timestamptz(3)
+
+  matter             Matter           @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  document           Document?        @relation(fields: [matterId, documentId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  documentRequest    DocumentRequest? @relation("SessionRequest", fields: [matterId, documentRequestId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  requestDocument    DocumentRequest? @relation("SessionRequestDocument", fields: [documentRequestId, documentId], references: [id, documentId], onDelete: Restrict, onUpdate: Restrict)
+  accessToken        AccessToken?     @relation(fields: [documentRequestId, accessTokenId], references: [documentRequestId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdByAdmin     AdminUser?       @relation(fields: [createdByAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  finalizedVersion   DocumentVersion? @relation(fields: [matterId, finalizedVersionId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([matterId, finalizedVersionId])
+  // At most one in-flight upload per document request.
+  @@unique([documentRequestId], where: raw("(status = ANY (ARRAY['PENDING'::upload_status, 'VALIDATING'::upload_status]))"), map: "upload_sessions_one_in_flight_per_request")
+  @@index([status, expiresAt])
+  @@index([accessTokenId, createdAt])
+  @@index([documentRequestId])
+  @@map("upload_sessions")
+}
+
+// ───────── Client document requests ─────────
+
+model DocumentRequest {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  matterId            String                 @map("matter_id") @db.Uuid
+  title               String
+  instructions        String?
+  dueOn               DateTime?              @map("due_on") @db.Date
+  status              DocumentRequestStatus  @default(REQUESTED)
+  submittedFromStatus DocumentRequestStatus? @map("submitted_from_status")
+  documentId          String?                @unique @map("document_id") @db.Uuid
+  reviewNote          String?                @map("review_note")
+  requestedById       String                 @map("requested_by_id") @db.Uuid
+  submittedAt         DateTime?              @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt          DateTime?              @map("reviewed_at") @db.Timestamptz(3)
+  acceptedAt          DateTime?              @map("accepted_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?              @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  matter      Matter    @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  document    Document? @relation(fields: [matterId, documentId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy AdminUser @relation(fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  versions                DocumentVersion[]
+  uploadSessions          UploadSession[]   @relation("SessionRequest")
+  uploadSessionsByDocument UploadSession[]  @relation("SessionRequestDocument")
+  accessTokens            AccessToken[]
+  activity                ActivityEvent[]
+
+  @@unique([matterId, id])
+  @@unique([matterId, documentId])
+  @@unique([documentId, id])
+  @@unique([id, documentId])
+  @@index([matterId, status])
+  @@map("document_requests")
+}
+
+// ───────── Signatures ─────────
+
+model SignatureRequest {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  matterId              String                 @map("matter_id") @db.Uuid
+  documentId            String                 @map("document_id") @db.Uuid
+  documentVersionId     String                 @map("document_version_id") @db.Uuid
+  sourceSha256          String                 @map("source_sha256") @db.Char(64)
+  signerType            SignerType             @map("signer_type")
+  signerName            String                 @map("signer_name")
+  signerEmail           String?                @map("signer_email")
+  clientId              String?                @map("client_id") @db.Uuid
+  signerAdminId         String?                @map("signer_admin_id") @db.Uuid
+  adminSessionId        String?                @map("admin_session_id") @db.Uuid
+  requestedById         String                 @map("requested_by_id") @db.Uuid
+  status                SignatureRequestStatus @default(SENT)
+  message               String?
+  fieldPage             Int                    @map("field_page")
+  fieldX                Float                  @map("field_x")
+  fieldY                Float                  @map("field_y")
+  fieldWidth            Float                  @map("field_width")
+  fieldHeight           Float                  @map("field_height")
+  expiresAt             DateTime?              @map("expires_at") @db.Timestamptz(3)
+  sentAt                DateTime?              @map("sent_at") @db.Timestamptz(3)
+  viewedAt              DateTime?              @map("viewed_at") @db.Timestamptz(3)
+  startedAt             DateTime?              @map("started_at") @db.Timestamptz(3)
+  signedAt              DateTime?              @map("signed_at") @db.Timestamptz(3)
+  revokedAt             DateTime?              @map("revoked_at") @db.Timestamptz(3)
+  signingClaimId        String?                @map("signing_claim_id") @db.Uuid
+  signingClaimExpiresAt DateTime?              @map("signing_claim_expires_at") @db.Timestamptz(3)
+  signatureMethod       SignatureMethod?       @map("signature_method")
+  signerFullName        String?                @map("signer_full_name")
+  consentText           String?                @map("consent_text")
+  consentAt             DateTime?              @map("consent_at") @db.Timestamptz(3)
+  signatureImageSha256  String?                @map("signature_image_sha256") @db.Char(64)
+  signedSha256          String?                @map("signed_sha256") @db.Char(64)
+  signerIp              String?                @map("signer_ip") @db.Inet
+  signerUserAgent       String?                @map("signer_user_agent")
+  // CLIENT signing credential: must be a SIGN token of this very request (composite FK below).
+  accessTokenId         String?                @map("access_token_id") @db.Uuid
+  accessTokenPurpose    TokenPurpose?          @map("access_token_purpose")
+  signedVersionId       String?                @unique @map("signed_version_id") @db.Uuid
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  document      Document         @relation(fields: [matterId, documentId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  version       DocumentVersion  @relation("SignSource", fields: [matterId, documentId, documentVersionId], references: [matterId, documentId, id], onDelete: Restrict, onUpdate: Restrict)
+  signedVersion DocumentVersion? @relation("SignOutput", fields: [matterId, documentId, signedVersionId], references: [matterId, documentId, id], onDelete: Restrict, onUpdate: Restrict)
+  matterClient  Matter?          @relation("MatterClientSigner", fields: [matterId, clientId], references: [id, clientId], onDelete: Restrict, onUpdate: Restrict)
+  signerAdmin   AdminUser?       @relation("AdminSigner", fields: [signerAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  adminSession  AdminSession?    @relation(fields: [adminSessionId, signerAdminId], references: [id, adminUserId], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy   AdminUser        @relation("SignatureRequester", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  signingToken  AccessToken?     @relation("SignedWith", fields: [id, accessTokenPurpose, accessTokenId], references: [signatureRequestId, purpose, id], onDelete: Restrict, onUpdate: Restrict)
+
+  tokens   AccessToken[]
+  activity ActivityEvent[]
+
+  @@unique([matterId, id])
+  @@unique([matterId, documentId, signedVersionId])
+  @@unique([id, accessTokenPurpose, accessTokenId])
+  // One signer per PDF version: at most one active-or-signed request per source version.
+  @@unique([documentVersionId], where: raw("(status = ANY (ARRAY['SENT'::signature_request_status, 'VIEWED'::signature_request_status, 'STARTED'::signature_request_status, 'SIGNED'::signature_request_status]))"), map: "signature_requests_one_signer_per_version")
+  @@index([matterId, status])
+  @@index([documentVersionId])
+  @@map("signature_requests")
+}
+
+model AccessToken {
+  id                 String       @id @default(uuid()) @db.Uuid
+  tokenHash          String       @unique @map("token_hash") @db.Char(64)
+  purpose            TokenPurpose
+  signatureRequestId String?      @map("signature_request_id") @db.Uuid
+  documentRequestId  String?      @map("document_request_id") @db.Uuid
+  expiresAt          DateTime     @map("expires_at") @db.Timestamptz(3)
+  revokedAt          DateTime?    @map("revoked_at") @db.Timestamptz(3)
+  consumedAt         DateTime?    @map("consumed_at") @db.Timestamptz(3)
+  lastUsedAt         DateTime?    @map("last_used_at") @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  signatureRequest SignatureRequest? @relation(fields: [signatureRequestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  documentRequest  DocumentRequest?  @relation(fields: [documentRequestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  uploadSessions UploadSession[]
+  emails         EmailOutbox[]
+  signedRequest  SignatureRequest? @relation("SignedWith")
+
+  @@unique([documentRequestId, id])
+  @@unique([signatureRequestId, purpose, id])
+  @@unique([id, purpose])
+  // One live (not revoked, not consumed) link per request.
+  @@unique([signatureRequestId], where: raw("purpose = 'SIGN' AND revoked_at IS NULL AND consumed_at IS NULL"), map: "access_tokens_one_live_sign_link")
+  @@unique([documentRequestId], where: raw("purpose = 'UPLOAD' AND revoked_at IS NULL AND consumed_at IS NULL"), map: "access_tokens_one_live_upload_link")
+  @@index([signatureRequestId])
+  @@map("access_tokens")
+}
+
+// ───────── Audit, notifications, email ─────────
+
+// APPEND-ONLY: a trigger rejects every UPDATE and DELETE.
+model ActivityEvent {
+  id                 String       @id @default(uuid()) @db.Uuid
+  matterId           String       @map("matter_id") @db.Uuid
+  type               ActivityType
+  actorType          ActorType    @map("actor_type")
+  actorAdminId       String?      @map("actor_admin_id") @db.Uuid
+  actorLabel         String       @map("actor_label")
+  documentId         String?      @map("document_id") @db.Uuid
+  documentRequestId  String?      @map("document_request_id") @db.Uuid
+  signatureRequestId String?      @map("signature_request_id") @db.Uuid
+  taskId             String?      @map("task_id") @db.Uuid
+  metadata           Json         @default("{}")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  matter           Matter            @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actorAdmin       AdminUser?        @relation(fields: [actorAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  document         Document?         @relation(fields: [matterId, documentId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  documentRequest  DocumentRequest?  @relation(fields: [matterId, documentRequestId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  signatureRequest SignatureRequest? @relation(fields: [matterId, signatureRequestId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  task             Task?             @relation(fields: [matterId, taskId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  notification Notification?
+
+  @@index([matterId, createdAt(sort: Desc)])
+  @@map("activity_events")
+}
+
+model Notification {
+  id              String    @id @default(uuid()) @db.Uuid
+  activityEventId String    @unique @map("activity_event_id") @db.Uuid
+  title           String
+  href            String
+  readAt          DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  activityEvent ActivityEvent @relation(fields: [activityEventId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([createdAt(sort: Desc)], where: raw("read_at IS NULL"), map: "notifications_unread_idx")
+  @@map("notifications")
+}
+
+model EmailOutbox {
+  id                   String        @id @default(uuid()) @db.Uuid
+  matterId             String?       @map("matter_id") @db.Uuid
+  template             EmailTemplate
+  toEmail              String        @map("to_email")
+  toName               String?       @map("to_name")
+  subject              String
+  bodyHtml             String        @map("body_html")
+  bodyText             String        @map("body_text")
+  accessTokenId        String?       @map("access_token_id") @db.Uuid
+  accessTokenPurpose   TokenPurpose? @map("access_token_purpose")
+  tokenCiphertext      Bytes?        @map("token_ciphertext")
+  encryptionKeyVersion Int?          @map("encryption_key_version")
+  attachmentVersionId  String?       @map("attachment_version_id") @db.Uuid
+  status               EmailStatus   @default(QUEUED)
+  attempts             Int           @default(0)
+  nextAttemptAt        DateTime      @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedUntil          DateTime?     @map("locked_until") @db.Timestamptz(3)
+  lastError            String?       @map("last_error")
+  providerMessageId    String?       @map("provider_message_id")
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt               DateTime?     @map("sent_at") @db.Timestamptz(3)
+
+  matter            Matter?          @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  accessToken       AccessToken?     @relation(fields: [accessTokenId, accessTokenPurpose], references: [id, purpose], onDelete: Restrict, onUpdate: Restrict)
+  // Composite FK: an attachment must belong to the outbox row's matter (a CHECK requires
+  // matter_id whenever an attachment is set, so the FK is never skipped).
+  attachmentVersion DocumentVersion? @relation(fields: [matterId, attachmentVersionId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([matterId])
+  @@map("email_outbox")
+}

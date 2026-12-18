@@ -1,0 +1,21 @@
+# Local PostgreSQL for development (docket_dev) and integration tests (docket_test).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: docket
+      POSTGRES_PASSWORD: docket
+      POSTGRES_DB: docket_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - docket-pg:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docket -d docket_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  docket-pg:
