@@ -210,7 +210,7 @@ export async function createUpload(
 // ───────── Upload: finalise ─────────
 
 /** Transaction-local proof of the lease (checked by the upload_sessions triggers). */
-const proveLease = (tx: Tx, leaseOwner: string) =>
+export const proveLease = (tx: Tx, leaseOwner: string) =>
   tx.$queryRaw`SELECT set_config('docket.upload_lease_owner', ${leaseOwner}, true)`;
 
 async function rejectUpload(uploadId: string, leaseOwner: string, reason: string) {
@@ -222,7 +222,7 @@ async function rejectUpload(uploadId: string, leaseOwner: string, reason: string
   });
 }
 
-async function removeQuietly(keys: (string | null | undefined)[]) {
+export async function removeQuietly(keys: (string | null | undefined)[]) {
   const present = keys.filter((k): k is string => Boolean(k));
   try {
     await getStorage().remove(present);

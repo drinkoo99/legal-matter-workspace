@@ -33,6 +33,9 @@ export default defineConfig({
       APP_URL: baseURL,
       STORAGE_DRIVER: "local",
       STORAGE_LOCAL_DIR: "test-results/e2e-storage",
+      // Emails go to the console provider; the demo email log exposes the client links.
+      EMAIL_PROVIDER: "console",
+      DEMO_MODE: "true",
     },
   },
 });

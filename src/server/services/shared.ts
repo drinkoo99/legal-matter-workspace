@@ -22,26 +22,46 @@ export function assertId(id: string, what: string): void {
 type ActivityInput = {
   matterId: string;
   type: Prisma.ActivityEventCreateManyInput["type"];
-  admin: AdminIdentity;
+  /** The administrator who acted, or… */
+  admin?: AdminIdentity;
+  /** …the client (no account): recorded as a CLIENT actor with this label. */
+  client?: string;
   taskId?: string;
   documentId?: string;
+  documentRequestId?: string;
+  signatureRequestId?: string;
   metadata?: Prisma.InputJsonObject;
+  /** Also creates an in-app notification for the firm (same transaction). */
+  notify?: { title: string; href: string };
 };
 
-/** Appends an activity event in the caller's transaction, so it commits with the change itself. */
-export async function recordActivity(tx: Tx, input: ActivityInput): Promise<void> {
-  await tx.activityEvent.create({
+/**
+ * Appends an activity event in the caller's transaction, so it commits with the change itself,
+ * and optionally the notification that points to it. Returns the event id.
+ */
+export async function recordActivity(tx: Tx, input: ActivityInput): Promise<string> {
+  if (!input.admin && !input.client) throw new Error("An activity event needs an actor");
+  const event = await tx.activityEvent.create({
     data: {
       matterId: input.matterId,
       type: input.type,
-      actorType: "ADMIN",
-      actorAdminId: input.admin.id,
-      actorLabel: input.admin.name,
+      actorType: input.admin ? "ADMIN" : "CLIENT",
+      actorAdminId: input.admin?.id ?? null,
+      actorLabel: input.admin?.name ?? input.client!,
       taskId: input.taskId ?? null,
       documentId: input.documentId ?? null,
+      documentRequestId: input.documentRequestId ?? null,
+      signatureRequestId: input.signatureRequestId ?? null,
       metadata: input.metadata ?? {},
     },
+    select: { id: true },
   });
+  if (input.notify) {
+    await tx.notification.create({
+      data: { activityEventId: event.id, title: input.notify.title, href: input.notify.href },
+    });
+  }
+  return event.id;
 }
 
 /** Locks a matter row for the rest of the transaction and returns its archive state. */

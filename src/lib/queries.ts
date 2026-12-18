@@ -5,6 +5,7 @@ import type { TaskFilter } from "@/lib/domain";
 import type { ActivityItem } from "@/server/services/activity";
 import type { ClientDetail, ClientSummary } from "@/server/services/clients";
 import type { DashboardData } from "@/server/services/dashboard";
+import type { RequestItem } from "@/server/services/document-requests";
 import type { DocumentDetail, DocumentItem, VersionItem } from "@/server/services/documents";
 import type { MatterDetail, MatterListItem } from "@/server/services/matters";
 import type { NoteItem } from "@/server/services/notes";
@@ -12,6 +13,7 @@ import type { TaskItem } from "@/server/services/tasks";
 import { api, toQuery } from "./api-client";
 
 export type {
+  RequestItem,
   ActivityItem,
   DocumentDetail,
   DocumentItem,
@@ -50,6 +52,7 @@ export const keys = {
   notes: (id: string) => ["matters", id, "notes"] as const,
   activity: (id: string) => ["matters", id, "activity"] as const,
   documents: (id: string) => ["matters", id, "documents"] as const,
+  requests: (id: string) => ["matters", id, "requests"] as const,
   document: (id: string, documentId: string) => ["matters", id, "documents", documentId] as const,
   clients: (params: ClientListParams) => ["clients", "list", params] as const,
   client: (id: string) => ["clients", id] as const,
@@ -142,3 +145,9 @@ export const fetchVersionUrl = (
   api<{ url: string; expiresAt: string; fileName: string }>(
     `/api/matters/${matterId}/documents/${documentId}/versions/${versionId}/url?disposition=${disposition}`,
   );
+
+export const useRequests = (matterId: string) =>
+  useQuery({
+    queryKey: keys.requests(matterId),
+    queryFn: () => api<{ items: RequestItem[] }>(`/api/matters/${matterId}/requests`),
+  });

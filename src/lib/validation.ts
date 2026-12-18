@@ -177,3 +177,22 @@ export type UploadFinalizeInput = z.infer<typeof uploadFinalizeSchema>;
 export const fileUrlQuerySchema = z.object({
   disposition: z.enum(["inline", "attachment"]).optional().default("inline"),
 });
+
+// ───────── Document requests ─────────
+
+export const documentRequestSchema = z.object({
+  title: text("Document", 200),
+  instructions: optionalText("Instructions", 2000),
+  dueOn: optionalIsoDay("Due date"),
+  category: z.enum(DOCUMENT_CATEGORIES, "Choose a category"),
+});
+export type DocumentRequestInput = z.infer<typeof documentRequestSchema>;
+
+export const reviewNoteSchema = z.object({
+  note: text("Explanation", 2000),
+});
+
+export const requestActionSchema = z.enum(["accept", "changes", "cancel", "reissue", "remind"]);
+
+/** A client's upload declaration (public link): same checks as a firm upload. */
+export const clientUploadRequestSchema = uploadRequestSchema.omit({ documentId: true });

@@ -58,6 +58,24 @@ export function describeActivity(event: Activity): string {
       return `${who} added an internal note`;
     case "NOTE_UPDATED":
       return `${who} edited an internal note`;
+    case "REQUEST_CREATED":
+      return `${who} requested “${str(event.metadata.title) ?? "a document"}”`;
+    case "REQUEST_SUBMITTED":
+      return `${who} submitted “${str(event.metadata.title) ?? "a document"}”`;
+    case "REQUEST_VALIDATION_FAILED":
+      return `${who}'s upload for “${str(event.metadata.title) ?? "a request"}” was rejected`;
+    case "REQUEST_READY_FOR_REVIEW":
+      return `“${str(event.metadata.title) ?? "A document"}” from ${who} is ready for review`;
+    case "REQUEST_ACCEPTED":
+      return `${who} accepted “${str(event.metadata.title) ?? "a document"}”`;
+    case "REQUEST_CHANGES_REQUESTED":
+      return `Changes requested: ${str(event.metadata.title) ?? "a document"}`;
+    case "REQUEST_CANCELLED":
+      return `${who} cancelled the request for “${str(event.metadata.title) ?? "a document"}”`;
+    case "REQUEST_REMINDER_SENT":
+      return `${who} sent a reminder for “${str(event.metadata.title) ?? "a document"}”`;
+    case "LINK_REISSUED":
+      return `${who} sent a new link for “${str(event.metadata.title) ?? "a request"}”`;
     case "DOCUMENT_UPLOADED":
       return `${who} uploaded “${str(event.metadata.title) ?? "a document"}”`;
     case "DOCUMENT_VERSION_ADDED":
@@ -73,6 +91,13 @@ export function describeActivity(event: Activity): string {
 export function activityTone(type: string): "attention" | "progress" | "neutral" {
   if (type === "TASK_COMPLETED" || type === "MATTER_CREATED" || type.startsWith("DOCUMENT_"))
     return "progress";
-  if (type === "MATTER_ARCHIVED" || type === "TASK_REOPENED") return "attention";
+  if (
+    type === "MATTER_ARCHIVED" ||
+    type === "TASK_REOPENED" ||
+    type === "REQUEST_READY_FOR_REVIEW" ||
+    type === "REQUEST_CHANGES_REQUESTED" ||
+    type === "REQUEST_VALIDATION_FAILED"
+  )
+    return "attention";
   return "neutral";
 }

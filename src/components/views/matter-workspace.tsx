@@ -25,6 +25,7 @@ import { type MatterDetail, useMatter } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { ActivityTimeline } from "./activity-timeline";
 import { DocumentsPanel } from "./documents-panel";
+import { RequestsPanel } from "./requests-panel";
 import { MatterArchiveAction } from "./matter-archive-action";
 import { MatterFormDialog } from "./matter-form-dialog";
 import { NotesPanel } from "./notes-panel";
@@ -111,6 +112,7 @@ export function MatterWorkspace() {
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-8">
           <Overview matter={matter} />
+          <RequestsPanel matter={matter} />
           <DocumentsPanel matter={matter} />
         </div>
         <div className="space-y-10 lg:col-span-4">

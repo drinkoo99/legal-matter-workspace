@@ -19,7 +19,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/login");
-  return <AppShell admin={{ name: admin.name, email: admin.email }}>{children}</AppShell>;
+  return (
+    <AppShell
+      admin={{ name: admin.name, email: admin.email }}
+      demoMode={process.env.DEMO_MODE === "true"}
+    >
+      {children}
+    </AppShell>
+  );
 }
 
 function ShellFallback() {

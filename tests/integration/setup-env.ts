@@ -11,3 +11,7 @@ process.env.APP_URL = "http://localhost:3000";
 process.env.STORAGE_DRIVER = "local";
 process.env.STORAGE_LOCAL_DIR = path.join(tmpdir(), `docket-test-storage-${process.pid}`);
 process.env.MAX_UPLOAD_MB = "2";
+
+// Emails stay in the outbox until a test runs the processor itself.
+process.env.EMAIL_DELIVERY = "manual";
+process.env.EMAIL_PROVIDER = "console";

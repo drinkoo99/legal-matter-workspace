@@ -8,6 +8,7 @@ import {
   FolderOpen,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   ScrollText,
   type LucideIcon,
@@ -72,12 +73,15 @@ function Wordmark() {
   );
 }
 
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
+const EMAIL_LOG: NavItem = { label: "Email log", href: "/emails", icon: Mail };
+
+function NavList({ onNavigate, demoMode }: { onNavigate?: () => void; demoMode: boolean }) {
   const pathname = usePathname();
+  const items = demoMode ? [...NAV, EMAIL_LOG] : NAV;
   return (
     <nav aria-label="Main" className="px-3">
       <ul className="space-y-1">
-        {NAV.map((item) => {
+        {items.map((item) => {
           const Icon = item.icon;
           if (item.milestone) {
             return (
@@ -152,14 +156,22 @@ function ProfileCard({ admin }: { admin: ShellAdmin }) {
   );
 }
 
-function SidebarContent({ admin, onNavigate }: { admin: ShellAdmin; onNavigate?: () => void }) {
+function SidebarContent({
+  admin,
+  onNavigate,
+  demoMode,
+}: {
+  admin: ShellAdmin;
+  onNavigate?: () => void;
+  demoMode: boolean;
+}) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center border-b border-sidebar-border px-5">
         <Wordmark />
       </div>
       <div className="flex-1 overflow-y-auto py-4">
-        <NavList onNavigate={onNavigate} />
+        <NavList onNavigate={onNavigate} demoMode={demoMode} />
       </div>
       <div className="border-t border-sidebar-border p-3">
         <ProfileCard admin={admin} />
@@ -197,7 +209,15 @@ function ProfileMenu({ admin }: { admin: ShellAdmin }) {
   );
 }
 
-export function AppShell({ admin, children }: { admin: ShellAdmin; children: ReactNode }) {
+export function AppShell({
+  admin,
+  demoMode = false,
+  children,
+}: {
+  admin: ShellAdmin;
+  demoMode?: boolean;
+  children: ReactNode;
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <AdminProvider admin={admin}>
@@ -210,13 +230,17 @@ export function AppShell({ admin, children }: { admin: ShellAdmin; children: Rea
         </a>
         <div className="min-h-screen lg:pl-60">
           <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-sidebar-border bg-sidebar lg:block">
-            <SidebarContent admin={admin} />
+            <SidebarContent admin={admin} demoMode={demoMode} />
           </aside>
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetContent side="left" className="w-72 bg-sidebar p-0" showCloseButton={false}>
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <SheetDescription className="sr-only">Docket main navigation</SheetDescription>
-              <SidebarContent admin={admin} onNavigate={() => setMenuOpen(false)} />
+              <SidebarContent
+                admin={admin}
+                demoMode={demoMode}
+                onNavigate={() => setMenuOpen(false)}
+              />
             </SheetContent>
           </Sheet>
 
