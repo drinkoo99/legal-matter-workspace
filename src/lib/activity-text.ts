@@ -76,6 +76,18 @@ export function describeActivity(event: Activity): string {
       return `${who} sent a reminder for “${str(event.metadata.title) ?? "a document"}”`;
     case "LINK_REISSUED":
       return `${who} sent a new link for “${str(event.metadata.title) ?? "a request"}”`;
+    case "SIGNATURE_SENT":
+      return `${who} sent “${str(event.metadata.title) ?? "a document"}” to ${str(event.metadata.signer) ?? "the client"} for signature`;
+    case "SIGNATURE_VIEWED":
+      return `${who} viewed “${str(event.metadata.title) ?? "a document"}”`;
+    case "SIGNATURE_STARTED":
+      return `${who} started signing “${str(event.metadata.title) ?? "a document"}”`;
+    case "SIGNATURE_SIGNED":
+      return `${who} signed “${str(event.metadata.title) ?? "a document"}”`;
+    case "SIGNATURE_REVOKED":
+      return `${who} revoked the signature request for “${str(event.metadata.title) ?? "a document"}”`;
+    case "SIGNATURE_REMINDER_SENT":
+      return `${who} sent a signing reminder for “${str(event.metadata.title) ?? "a document"}”`;
     case "DOCUMENT_UPLOADED":
       return `${who} uploaded “${str(event.metadata.title) ?? "a document"}”`;
     case "DOCUMENT_VERSION_ADDED":
@@ -89,7 +101,13 @@ export function describeActivity(event: Activity): string {
 
 /** Timeline dot tone: amber for attention, teal for progress, slate otherwise. */
 export function activityTone(type: string): "attention" | "progress" | "neutral" {
-  if (type === "TASK_COMPLETED" || type === "MATTER_CREATED" || type.startsWith("DOCUMENT_"))
+  if (
+    type === "TASK_COMPLETED" ||
+    type === "MATTER_CREATED" ||
+    type.startsWith("DOCUMENT_") ||
+    type === "SIGNATURE_SIGNED" ||
+    type === "REQUEST_ACCEPTED"
+  )
     return "progress";
   if (
     type === "MATTER_ARCHIVED" ||

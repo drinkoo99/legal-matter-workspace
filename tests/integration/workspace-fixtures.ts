@@ -46,3 +46,32 @@ export async function apiCreateMatter(
   if (result.status !== 201) throw new Error(`matter not created: ${JSON.stringify(result.body)}`);
   return result.body as { id: string; reference: string; title: string };
 }
+
+/** Uploads a PDF through the real M3 routes and returns the document with its current version. */
+export async function apiUploadDocument(
+  cookie: string,
+  matterId: string,
+  bytes: Uint8Array,
+  title = "Lease",
+) {
+  const { POST: uploadRoute } = await import("@/app/api/matters/[id]/documents/uploads/route");
+  const { POST: finalizeRoute } =
+    await import("@/app/api/matters/[id]/documents/uploads/[uploadId]/finalize/route");
+  const { PUT: localPut } = await import("@/app/api/storage/local/route");
+  const { ORIGIN } = await import("./api");
+  const ticket = await call(uploadRoute, "POST", "/x", {
+    cookie,
+    params: { id: matterId },
+    body: { fileName: `${title}.pdf`, sizeBytes: bytes.length, contentType: "application/pdf" },
+  });
+  await localPut(
+    new Request(`${ORIGIN}${ticket.body.uploadUrl}`, { method: "PUT", body: Buffer.from(bytes) }),
+  );
+  const done = await call(finalizeRoute, "POST", "/x", {
+    cookie,
+    params: { id: matterId, uploadId: ticket.body.uploadId },
+    body: { title, category: "LEASE" },
+  });
+  if (done.status !== 200) throw new Error(`upload failed: ${JSON.stringify(done.body)}`);
+  return done.body as { id: string; current: { id: string; sha256: string } };
+}

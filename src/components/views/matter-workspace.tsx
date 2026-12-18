@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { ActivityTimeline } from "./activity-timeline";
 import { DocumentsPanel } from "./documents-panel";
 import { RequestsPanel } from "./requests-panel";
+import { SignaturesPanel } from "./signatures-panel";
 import { MatterArchiveAction } from "./matter-archive-action";
 import { MatterFormDialog } from "./matter-form-dialog";
 import { NotesPanel } from "./notes-panel";
@@ -113,6 +114,7 @@ export function MatterWorkspace() {
         <div className="space-y-10 lg:col-span-8">
           <Overview matter={matter} />
           <RequestsPanel matter={matter} />
+          <SignaturesPanel matter={matter} />
           <DocumentsPanel matter={matter} />
         </div>
         <div className="space-y-10 lg:col-span-4">

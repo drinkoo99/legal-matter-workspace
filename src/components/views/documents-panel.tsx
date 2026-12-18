@@ -1,7 +1,18 @@
 "use client";
 
-import { Download, Eye, FileText, History, MoreHorizontal, Upload } from "lucide-react";
+import {
+  Download,
+  Eye,
+  FileSignature,
+  FileText,
+  History,
+  MoreHorizontal,
+  PenLine,
+  Upload,
+} from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
+import { useAdmin } from "@/components/app/admin-context";
 import { SectionHeading } from "@/components/app/page-header";
 import { EmptyState, ErrorState, RowsSkeleton } from "@/components/app/states";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +41,7 @@ import { useDownload } from "./use-download";
 
 /** The matter's document library: upload, preview, download and version history. */
 export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
+  const admin = useAdmin();
   const archived = Boolean(matter.archivedAt);
   const { data, isLoading, isError, error, refetch } = useDocuments(matter.id);
   const download = useDownload(matter.id);
@@ -151,7 +163,11 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
                         {formatDate(current.createdAt)}
                       </td>
                       <td className="hidden px-4 py-3 2xl:table-cell">
-                        <Badge variant="outline">Current</Badge>
+                        {current.kind === "SIGNED" ? (
+                          <Badge variant="success">Signed</Badge>
+                        ) : (
+                          <Badge variant="outline">Current</Badge>
+                        )}
                       </td>
                       <td className="px-2 py-3">
                         <div className="flex items-center justify-end">
@@ -199,6 +215,24 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
                               <DropdownMenuItem onSelect={() => setHistory(doc)}>
                                 <History aria-hidden /> Version history
                               </DropdownMenuItem>
+                              {!archived && current.kind !== "SIGNED" && (
+                                <>
+                                  <DropdownMenuItem asChild>
+                                    <Link
+                                      href={`/matters/${matter.id}/sign?document=${doc.id}&version=${current.id}&mode=request`}
+                                    >
+                                      <FileSignature aria-hidden /> Request signature
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem asChild>
+                                    <Link
+                                      href={`/matters/${matter.id}/sign?document=${doc.id}&version=${current.id}&mode=self`}
+                                    >
+                                      <PenLine aria-hidden /> Sign as {admin.name}
+                                    </Link>
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>

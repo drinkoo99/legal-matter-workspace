@@ -6,6 +6,7 @@ import type { ActivityItem } from "@/server/services/activity";
 import type { ClientDetail, ClientSummary } from "@/server/services/clients";
 import type { DashboardData } from "@/server/services/dashboard";
 import type { RequestItem } from "@/server/services/document-requests";
+import type { SignatureItem } from "@/server/services/signatures";
 import type { DocumentDetail, DocumentItem, VersionItem } from "@/server/services/documents";
 import type { MatterDetail, MatterListItem } from "@/server/services/matters";
 import type { NoteItem } from "@/server/services/notes";
@@ -13,6 +14,7 @@ import type { TaskItem } from "@/server/services/tasks";
 import { api, toQuery } from "./api-client";
 
 export type {
+  SignatureItem,
   RequestItem,
   ActivityItem,
   DocumentDetail,
@@ -53,6 +55,7 @@ export const keys = {
   activity: (id: string) => ["matters", id, "activity"] as const,
   documents: (id: string) => ["matters", id, "documents"] as const,
   requests: (id: string) => ["matters", id, "requests"] as const,
+  signatures: (id: string) => ["matters", id, "signatures"] as const,
   document: (id: string, documentId: string) => ["matters", id, "documents", documentId] as const,
   clients: (params: ClientListParams) => ["clients", "list", params] as const,
   client: (id: string) => ["clients", id] as const,
@@ -150,4 +153,10 @@ export const useRequests = (matterId: string) =>
   useQuery({
     queryKey: keys.requests(matterId),
     queryFn: () => api<{ items: RequestItem[] }>(`/api/matters/${matterId}/requests`),
+  });
+
+export const useSignatures = (matterId: string) =>
+  useQuery({
+    queryKey: keys.signatures(matterId),
+    queryFn: () => api<{ items: SignatureItem[] }>(`/api/matters/${matterId}/signatures`),
   });
