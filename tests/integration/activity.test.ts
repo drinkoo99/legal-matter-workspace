@@ -21,7 +21,11 @@ const COLUMN: Record<Exclude<Subject, "none">, string> = {
 
 /** The expected subject for every activity type. LINK_REISSUED accepts a request or a signature. */
 function expectedSubjects(type: string): Subject[] {
-  if (["MATTER_CREATED", "MATTER_UPDATED", "MATTER_ARCHIVED", "NOTE_ADDED"].includes(type))
+  if (
+    ["MATTER_CREATED", "MATTER_UPDATED", "MATTER_ARCHIVED", "NOTE_ADDED", "NOTE_UPDATED"].includes(
+      type,
+    )
+  )
     return ["none"];
   if (type === "LINK_REISSUED") return ["request", "signature"];
   if (type.startsWith("TASK_")) return ["task"];

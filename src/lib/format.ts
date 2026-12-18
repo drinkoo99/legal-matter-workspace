@@ -35,3 +35,18 @@ function toDate(value: Date | string): Date {
   }
   return date;
 }
+
+const dayFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+/**
+ * "22 Dec 2026" for a calendar day stored as a DATE column ("2026-12-22"). A calendar day has no
+ * time zone, so it is formatted as-is rather than converted to local time.
+ */
+export function formatDay(isoDay: string): string {
+  return dayFormatter.format(new Date(`${isoDay}T00:00:00Z`));
+}

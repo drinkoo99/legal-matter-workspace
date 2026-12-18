@@ -1,0 +1,307 @@
+"use client";
+
+import { ArrowRight, CalendarClock, CheckCircle2, Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { useAdmin } from "@/components/app/admin-context";
+import { useBreadcrumbs } from "@/components/app/breadcrumbs";
+import { SectionHeading } from "@/components/app/page-header";
+import { TimelineDot } from "@/components/app/timeline-dot";
+import { EmptyState, ErrorState } from "@/components/app/states";
+import { MatterStatusBadge } from "@/components/app/status";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { describeActivity } from "@/lib/activity-text";
+import { errorMessage } from "@/lib/api-client";
+import { daysBetween } from "@/lib/dates";
+import { APP_TIME_ZONE, formatDateTime, formatDay } from "@/lib/format";
+import { type DashboardData, useDashboard } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+import { MatterFormDialog } from "./matter-form-dialog";
+
+function greeting(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: APP_TIME_ZONE,
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(new Date()),
+  );
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+export function DashboardView() {
+  useBreadcrumbs([{ label: "Dashboard" }]);
+  const admin = useAdmin();
+  const { data, isLoading, isError, error, refetch } = useDashboard();
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <div className="space-y-8">
+      <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <div className="h-4 font-mono text-label text-muted-foreground">
+            {data ? formatDay(data.today) : <Skeleton className="h-4 w-24" />}
+          </div>
+          <h1 className="text-headline sm:text-display" suppressHydrationWarning>
+            {greeting()}, {admin.name.split(" ")[0]}
+          </h1>
+        </div>
+        <Button onClick={() => setCreating(true)}>
+          <Plus /> New matter
+        </Button>
+      </header>
+
+      {isError ? (
+        <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
+      ) : (
+        <>
+          <Stats data={data} loading={isLoading} />
+          <div className="grid gap-8 lg:grid-cols-12">
+            <div className="space-y-8 lg:col-span-8">
+              <NeedsAttention data={data} loading={isLoading} />
+              <RecentMatters data={data} loading={isLoading} />
+            </div>
+            <div className="space-y-8 lg:col-span-4">
+              <UpcomingDates data={data} loading={isLoading} />
+              <RecentActivity data={data} loading={isLoading} />
+            </div>
+          </div>
+        </>
+      )}
+      <MatterFormDialog open={creating} onOpenChange={setCreating} />
+    </div>
+  );
+}
+
+type SectionProps = { data?: DashboardData; loading: boolean };
+
+function Stats({ data, loading }: SectionProps) {
+  const tiles = [
+    { label: "Open matters", value: data?.counts.openMatters, href: "/matters?status=OPEN" },
+    { label: "Open tasks", value: data?.counts.openTasks },
+    { label: "Overdue tasks", value: data?.counts.overdueTasks, attention: true },
+    { label: "Deadlines this week", value: data?.counts.deadlinesThisWeek },
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      {tiles.map((tile) => {
+        const content = (
+          <>
+            <dt className="text-body-sm text-muted-foreground">{tile.label}</dt>
+            <dd
+              className={cn(
+                "mt-1 font-heading text-headline",
+                tile.attention && (tile.value ?? 0) > 0 && "text-status-warning",
+              )}
+            >
+              {loading ? <Skeleton className="h-8 w-10" /> : tile.value}
+            </dd>
+          </>
+        );
+        return tile.href ? (
+          <Link
+            key={tile.label}
+            href={tile.href}
+            className="rounded-lg border border-border bg-card px-4 py-3.5 transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {content}
+          </Link>
+        ) : (
+          <div key={tile.label} className="rounded-lg border border-border bg-card px-4 py-3.5">
+            {content}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+function ListSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div
+      className="divide-y divide-border rounded-lg border border-border bg-card"
+      aria-busy="true"
+    >
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="space-y-2 px-4 py-3.5">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-3 w-1/3" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NeedsAttention({ data, loading }: SectionProps) {
+  return (
+    <section aria-labelledby="attention-heading">
+      <SectionHeading id="attention-heading" title="Needs attention" />
+      {loading || !data ? (
+        <ListSkeleton />
+      ) : data.overdueTasks.length === 0 ? (
+        <div className="rounded-lg border border-border bg-card">
+          <EmptyState
+            icon={CheckCircle2}
+            title="Nothing is overdue"
+            description="Overdue tasks across all matters appear here."
+          />
+        </div>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          {data.overdueTasks.map((task) => (
+            <li key={task.id}>
+              <Link
+                href={`/matters/${task.matter.id}`}
+                className="block px-4 py-3.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{task.title}</span>
+                  <Badge variant="warning">Overdue</Badge>
+                </span>
+                <span className="mt-0.5 block text-body-sm text-muted-foreground">
+                  <span className="font-mono text-label">{task.matter.reference}</span> ·{" "}
+                  {task.matter.client.name}
+                  {task.dueOn && <> · Due {formatDay(task.dueOn)}</>}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function RecentMatters({ data, loading }: SectionProps) {
+  return (
+    <section aria-labelledby="recent-matters-heading">
+      <SectionHeading
+        id="recent-matters-heading"
+        title="Recently updated"
+        action={
+          <Link href="/matters" className="text-body-sm font-medium text-primary hover:underline">
+            All matters
+          </Link>
+        }
+      />
+      {loading || !data ? (
+        <ListSkeleton />
+      ) : data.recentMatters.length === 0 ? (
+        <div className="rounded-lg border border-border bg-card">
+          <EmptyState
+            icon={CalendarClock}
+            title="No matters yet"
+            description="Open a matter to get started."
+          />
+        </div>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          {data.recentMatters.map((m) => (
+            <li key={m.id}>
+              <Link
+                href={`/matters/${m.id}`}
+                className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{m.title}</span>
+                  <span className="block truncate text-body-sm text-muted-foreground">
+                    <span className="font-mono text-label">{m.reference}</span> · {m.client.name}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3">
+                  <MatterStatusBadge status={m.status} />
+                  <span className="hidden font-mono text-label text-muted-foreground sm:inline">
+                    {formatDateTime(m.updatedAt)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function UpcomingDates({ data, loading }: SectionProps) {
+  return (
+    <section aria-labelledby="upcoming-heading">
+      <SectionHeading id="upcoming-heading" title="Upcoming dates" />
+      {loading || !data ? (
+        <ListSkeleton />
+      ) : data.upcomingDates.length === 0 ? (
+        <div className="rounded-lg border border-border bg-card">
+          <EmptyState icon={CalendarClock} title="No upcoming dates" />
+        </div>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          {data.upcomingDates.map((k) => {
+            const soon = k.isDeadline && daysBetween(data.today, k.date) <= 7;
+            return (
+              <li key={k.id}>
+                <Link
+                  href={`/matters/${k.matter.id}`}
+                  className="block px-4 py-3 transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <span className="flex items-baseline justify-between gap-3 font-mono text-label">
+                    <span className={soon ? "text-status-warning" : "text-foreground"}>
+                      {formatDay(k.date)}
+                    </span>
+                    <span className="text-muted-foreground">{k.matter.reference}</span>
+                  </span>
+                  <span
+                    className={cn(
+                      "mt-0.5 block text-body-sm",
+                      soon ? "text-status-warning" : "text-muted-foreground",
+                    )}
+                  >
+                    {k.label}
+                    {k.isDeadline && <span className="sr-only"> (deadline)</span>}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function RecentActivity({ data, loading }: SectionProps) {
+  return (
+    <section aria-labelledby="activity-heading">
+      <SectionHeading id="activity-heading" title="Recent activity" />
+      {loading || !data ? (
+        <ListSkeleton rows={4} />
+      ) : data.activity.length === 0 ? (
+        <p className="text-body-sm text-muted-foreground">No activity yet.</p>
+      ) : (
+        <ol className="space-y-4">
+          {data.activity.map((event) => (
+            <li key={event.id} className="relative pl-5">
+              <TimelineDot type={event.type} />
+              <Link
+                href={`/matters/${event.matter.id}`}
+                className="text-body-sm hover:underline focus-visible:underline focus-visible:outline-none"
+              >
+                {describeActivity(event)}
+              </Link>
+              <p className="mt-0.5 font-mono text-label text-muted-foreground">
+                {event.matter.reference} · {formatDateTime(event.createdAt)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+      <Link
+        href="/matters"
+        className="mt-4 inline-flex items-center gap-1 text-body-sm font-medium text-primary hover:underline"
+      >
+        Go to matters <ArrowRight aria-hidden className="size-4" />
+      </Link>
+    </section>
+  );
+}

@@ -1,0 +1,151 @@
+import { z } from "zod";
+import { isValidIsoDay } from "./dates";
+import {
+  CLIENT_SORTS,
+  MATTER_PRIORITIES,
+  MATTER_SORTS,
+  MATTER_STATUSES,
+  TASK_FILTERS,
+} from "./domain";
+
+// Input schemas shared by the forms (React Hook Form) and the route handlers. Optional text
+// fields accept "" from forms; services store an empty value as NULL.
+
+const text = (label: string, max: number) =>
+  z
+    .string({ error: `${label} is required` })
+    .trim()
+    .min(1, `${label} is required`)
+    .max(max, `${label} must be at most ${max} characters`);
+
+const optionalText = (label: string, max: number) =>
+  z.string().trim().max(max, `${label} must be at most ${max} characters`);
+
+export const isoDay = (label: string) =>
+  z
+    .string({ error: `${label} is required` })
+    .refine(isValidIsoDay, `${label} must be a valid date`);
+
+const optionalIsoDay = (label: string) =>
+  z.string().refine((v) => v === "" || isValidIsoDay(v), `${label} must be a valid date`);
+
+export const uuidSchema = z.uuid("Invalid identifier");
+
+// ───────── Authentication ─────────
+
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Enter your email address")
+    .max(254, "Email address is too long")
+    .pipe(z.email("Enter a valid email address")),
+  password: z.string().min(1, "Enter your password").max(1024, "Password is too long"),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+// ───────── Clients ─────────
+
+export const clientSchema = z.object({
+  name: text("Client name", 200),
+  contactName: text("Contact name", 200),
+  contactTitle: optionalText("Contact title", 200),
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email is required")
+    .max(254, "Email must be at most 254 characters")
+    .pipe(z.email("Enter a valid email address")),
+  phone: optionalText("Phone", 50).refine(
+    (v) => /^[+()0-9 .-]*$/.test(v),
+    "Phone may contain digits, spaces and + ( ) . - only",
+  ),
+  address: optionalText("Address", 500),
+});
+export type ClientInput = z.infer<typeof clientSchema>;
+
+export const clientListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional().default(""),
+  archived: z.enum(["true", "false"]).optional().default("false"),
+  sort: z.enum(CLIENT_SORTS).optional().default("name"),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).optional().default(20),
+});
+export type ClientListQuery = z.infer<typeof clientListQuerySchema>;
+
+// ───────── Matters ─────────
+
+export const keyDateSchema = z.object({
+  label: text("Label", 120),
+  date: isoDay("Date"),
+  isDeadline: z.boolean(),
+});
+export type KeyDateInput = z.infer<typeof keyDateSchema>;
+
+const matterFields = {
+  title: text("Matter title", 200),
+  description: optionalText("Description", 5000),
+  practiceArea: text("Practice area", 100),
+  status: z.enum(MATTER_STATUSES, "Choose a status"),
+  priority: z.enum(MATTER_PRIORITIES, "Choose a priority"),
+  openedOn: isoDay("Opened date"),
+  keyDates: z.array(keyDateSchema).max(20, "At most 20 key dates"),
+};
+
+export const matterCreateSchema = z.object({
+  clientId: z.uuid("Choose a client"),
+  ...matterFields,
+});
+export type MatterCreateInput = z.infer<typeof matterCreateSchema>;
+
+/** The client of a matter is fixed once it is opened (signature requests are bound to it). */
+export const matterUpdateSchema = z.object(matterFields);
+export type MatterUpdateInput = z.infer<typeof matterUpdateSchema>;
+
+export const matterListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional().default(""),
+  status: z.enum(MATTER_STATUSES).optional(),
+  priority: z.enum(MATTER_PRIORITIES).optional(),
+  practiceArea: z.string().trim().max(100).optional(),
+  clientId: z.uuid().optional(),
+  archived: z.enum(["true", "false"]).optional().default("false"),
+  sort: z.enum(MATTER_SORTS).optional().default("updated"),
+  dir: z.enum(["asc", "desc"]).optional(),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).optional().default(20),
+});
+export type MatterListQuery = z.infer<typeof matterListQuerySchema>;
+
+// ───────── Tasks ─────────
+
+export const taskCreateSchema = z.object({
+  title: text("Task", 300),
+  dueOn: optionalIsoDay("Due date"),
+});
+export type TaskCreateInput = z.infer<typeof taskCreateSchema>;
+
+export const taskUpdateSchema = z
+  .object({
+    title: text("Task", 300).optional(),
+    dueOn: optionalIsoDay("Due date").optional(),
+    completed: z.boolean().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), "Nothing to update");
+export type TaskUpdateInput = z.infer<typeof taskUpdateSchema>;
+
+export const taskListQuerySchema = z.object({
+  filter: z.enum(TASK_FILTERS).optional().default("all"),
+});
+
+// ───────── Notes ─────────
+
+export const noteSchema = z.object({
+  body: text("Note", 5000),
+});
+export type NoteInput = z.infer<typeof noteSchema>;
+
+// ───────── Search ─────────
+
+export const searchQuerySchema = z.object({
+  q: z.string().trim().min(2, "Type at least 2 characters").max(100),
+});

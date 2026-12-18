@@ -1,0 +1,115 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { TaskFilter } from "@/lib/domain";
+import type { ActivityItem } from "@/server/services/activity";
+import type { ClientDetail, ClientSummary } from "@/server/services/clients";
+import type { DashboardData } from "@/server/services/dashboard";
+import type { MatterDetail, MatterListItem } from "@/server/services/matters";
+import type { NoteItem } from "@/server/services/notes";
+import type { TaskItem } from "@/server/services/tasks";
+import { api, toQuery } from "./api-client";
+
+export type {
+  ActivityItem,
+  ClientDetail,
+  ClientSummary,
+  DashboardData,
+  MatterDetail,
+  MatterListItem,
+  NoteItem,
+  TaskItem,
+};
+
+export type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
+export type MatterPage = Page<MatterListItem> & { openCount: number; practiceAreas: string[] };
+
+export type MatterListParams = {
+  q?: string;
+  status?: string;
+  priority?: string;
+  practiceArea?: string;
+  archived?: string;
+  sort?: string;
+  dir?: string;
+  page?: number;
+  pageSize?: number;
+};
+export type ClientListParams = { q?: string; archived?: string; sort?: string; page?: number };
+
+/** Query keys. Mutations invalidate by prefix (e.g. ["matters"] refreshes every matter query). */
+export const keys = {
+  dashboard: ["dashboard"] as const,
+  matters: (params: MatterListParams) => ["matters", "list", params] as const,
+  matter: (id: string) => ["matters", id] as const,
+  tasks: (id: string, filter: TaskFilter) => ["matters", id, "tasks", filter] as const,
+  notes: (id: string) => ["matters", id, "notes"] as const,
+  activity: (id: string) => ["matters", id, "activity"] as const,
+  clients: (params: ClientListParams) => ["clients", "list", params] as const,
+  client: (id: string) => ["clients", id] as const,
+  clientOptions: ["clients", "options"] as const,
+  search: (q: string) => ["search", q] as const,
+};
+
+export const useDashboard = () =>
+  useQuery({ queryKey: keys.dashboard, queryFn: () => api<DashboardData>("/api/dashboard") });
+
+export const useMatters = (params: MatterListParams) =>
+  useQuery({
+    queryKey: keys.matters(params),
+    queryFn: () => api<MatterPage>(`/api/matters${toQuery(params)}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const useMatter = (id: string) =>
+  useQuery({ queryKey: keys.matter(id), queryFn: () => api<MatterDetail>(`/api/matters/${id}`) });
+
+export const useTasks = (id: string, filter: TaskFilter) =>
+  useQuery({
+    queryKey: keys.tasks(id, filter),
+    queryFn: () => api<{ items: TaskItem[] }>(`/api/matters/${id}/tasks${toQuery({ filter })}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const useNotes = (id: string) =>
+  useQuery({
+    queryKey: keys.notes(id),
+    queryFn: () => api<{ items: NoteItem[] }>(`/api/matters/${id}/notes`),
+  });
+
+export const useMatterActivity = (id: string) =>
+  useQuery({
+    queryKey: keys.activity(id),
+    queryFn: () => api<{ items: ActivityItem[] }>(`/api/matters/${id}/activity?limit=100`),
+  });
+
+export const useClients = (params: ClientListParams) =>
+  useQuery({
+    queryKey: keys.clients(params),
+    queryFn: () => api<Page<ClientSummary>>(`/api/clients${toQuery(params)}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const useClient = (id: string) =>
+  useQuery({ queryKey: keys.client(id), queryFn: () => api<ClientDetail>(`/api/clients/${id}`) });
+
+export const useClientOptions = (enabled = true) =>
+  useQuery({
+    queryKey: keys.clientOptions,
+    queryFn: () => api<{ items: { id: string; name: string }[] }>("/api/clients/options"),
+    enabled,
+  });
+
+export type SearchResults = {
+  matters: { id: string; reference: string; title: string; client: { name: string } }[];
+  clients: { id: string; name: string; contactName: string }[];
+};
+
+export const useSearch = (q: string) =>
+  useQuery({
+    queryKey: keys.search(q),
+    queryFn: () => api<SearchResults>(`/api/search${toQuery({ q })}`),
+    enabled: q.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });

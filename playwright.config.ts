@@ -1,0 +1,32 @@
+import { defineConfig } from "@playwright/test";
+import { testDatabaseUrl } from "./tests/integration/test-database";
+
+// End-to-end tests drive the production build in a real browser. They use the guarded *_test
+// database (reset and seeded by the global setup), never the development database.
+const PORT = 3100;
+const baseURL = `http://localhost:${PORT}`;
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: process.env.CI ? "github" : "list",
+  use: {
+    baseURL,
+    // The system Chrome (preinstalled on GitHub runners), so no browser download is needed.
+    channel: "chrome",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  webServer: {
+    command: `npx next start -p ${PORT}`,
+    url: `${baseURL}/login`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    env: { DATABASE_URL: testDatabaseUrl(), APP_URL: baseURL },
+  },
+});
