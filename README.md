@@ -77,8 +77,12 @@ npm run db:supabase:status   # read-only: prisma migrate status against Supabase
 npm run db:supabase:migrate  # applies the migrations (prisma migrate deploy) — a deliberate, manual step
 ```
 
-On Vercel, set `DATABASE_URL` (transaction pooler) and `DATABASE_SSL_CA`; `DIRECT_URL` is only needed where
-migrations run. Never seed the hosted database with `db:seed` unless that is intended.
+On Vercel, set `DATABASE_URL` (transaction pooler) and `DATABASE_SSL_CA`. **`DIRECT_URL` is not needed on Vercel**:
+the build only runs `prisma generate`, which reads the schema and never connects to a database, and migrations are
+never run by the build — they are applied deliberately from a workstation with `npm run db:supabase:migrate`.
+`prisma.config.ts` refuses every database command (`migrate`, `db`, `studio`) when only the transaction pooler is
+configured, so a migration can never run through port 6543 by accident. Never seed the hosted database with
+`db:seed` unless that is intended.
 
 ## Scripts
 
@@ -329,7 +333,8 @@ Vercel (app) + Supabase (database and storage). Local development and CI need no
    (`npm run storage:supabase:setup`), Data API disabled. To give reviewers the demo data and login, run
    `npm run db:supabase:seed` (uses the admin email/password from `.env.local`).
 2. **Vercel** → import the GitHub repository, framework Next.js, then set the environment variables:
-   `APP_URL` (the deployment URL), `DATABASE_URL` (transaction pooler) and `DATABASE_SSL_CA`, `SUPABASE_URL`,
+   `APP_URL` (the deployment URL), `DATABASE_URL` (transaction pooler, port **6543** — not `DIRECT_URL`, which the
+   build does not need) and `DATABASE_SSL_CA`, `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=docket-documents`, `APP_ENCRYPTION_KEY`, `DEMO_MODE=true`,
    and either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM` or `EMAIL_PROVIDER=console` (emails then
    appear only in the email log). Optionally `CRON_SECRET`.
