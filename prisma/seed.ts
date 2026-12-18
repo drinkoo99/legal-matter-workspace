@@ -11,6 +11,7 @@ import { hash } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import type { MatterPriority, MatterStatus } from "../src/generated/prisma/enums";
+import { databasePoolConfig } from "../src/server/db-config";
 
 config({ path: ".env.local", quiet: true });
 
@@ -23,7 +24,9 @@ if (!adminPassword || adminPassword.length < 12) {
   throw new Error("SEED_ADMIN_PASSWORD must be set (at least 12 characters)");
 }
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+// Same connection settings as the app: with DATABASE_SSL_CA (Supabase) the connection always uses
+// TLS verified against that CA; local Docker needs no TLS.
+const db = new PrismaClient({ adapter: new PrismaPg(databasePoolConfig()) });
 
 /** UTC instant from a Pristina wall-clock time in December (UTC+1). */
 const at = (isoLocal: string) => new Date(`${isoLocal}+01:00`);
