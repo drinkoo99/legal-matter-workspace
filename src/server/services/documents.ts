@@ -66,6 +66,13 @@ const versionSelect = {
 
 type VersionRow = Prisma.DocumentVersionGetPayload<{ select: typeof versionSelect }>;
 
+/** Who added a version, as shown in the library: the admin, the client, or the stamped signed copy. */
+export function uploaderLabel(v: Pick<VersionRow, "uploadedByType" | "kind" | "uploadedByAdmin">) {
+  if (v.uploadedByAdmin) return v.uploadedByAdmin.name;
+  if (v.uploadedByType === "CLIENT") return "Client";
+  return v.kind === "SIGNED" ? "Signed copy" : "System";
+}
+
 const toVersion = (v: VersionRow): VersionItem => ({
   id: v.id,
   versionNumber: v.versionNumber,
@@ -74,7 +81,7 @@ const toVersion = (v: VersionRow): VersionItem => ({
   pageCount: v.pageCount,
   sha256: v.sha256,
   kind: v.kind,
-  uploadedBy: v.uploadedByAdmin?.name ?? (v.uploadedByType === "CLIENT" ? "Client" : "Docket"),
+  uploadedBy: uploaderLabel(v),
   createdAt: v.createdAt.toISOString(),
 });
 

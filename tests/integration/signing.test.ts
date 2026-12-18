@@ -9,6 +9,7 @@ import { POST as publicStart } from "@/app/api/public/sign/[token]/start/route";
 import { processOutbox } from "@/server/email/outbox";
 import type { EmailProvider, OutgoingEmail } from "@/server/email/providers";
 import { sha256Hex } from "@/server/pdf/inspect";
+import { getDocument } from "@/server/services/documents";
 import { getStorage } from "@/server/storage";
 import { makePdf } from "../support/pdf";
 import { makePng, pngDataUrl } from "../support/png";
@@ -137,6 +138,9 @@ describe("the client signs", () => {
       )
     ).rows;
     expect(versions.map((v) => v.kind)).toEqual(["ORIGINAL", "SIGNED"]);
+    // The library labels the stamped copy as such, not with a generic system name.
+    const detail = await getDocument(matterId, doc.id);
+    expect(detail.versions.map((v) => v.uploadedBy)).toEqual(["Signed copy", "Eleanor Vance"]);
     const [original, output] = versions;
     expect(output.parent_version_id).toBe(original.id);
     expect(output.id).toBe(row.signed_version_id);

@@ -94,7 +94,7 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="@container overflow-x-auto">
             <table className="w-full text-left">
               <caption className="sr-only">Documents</caption>
               <thead className="border-b border-border text-body-sm text-muted-foreground">
@@ -102,16 +102,16 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
                   <th scope="col" className="px-4 py-3 font-medium">
                     Document
                   </th>
-                  <th scope="col" className="hidden px-4 py-3 font-medium xl:table-cell">
+                  <th scope="col" className="hidden px-4 py-3 font-medium @xl:table-cell">
                     Category
                   </th>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Version
                   </th>
-                  <th scope="col" className="hidden px-4 py-3 font-medium 2xl:table-cell">
+                  <th scope="col" className="hidden px-4 py-3 font-medium @3xl:table-cell">
                     Updated
                   </th>
-                  <th scope="col" className="hidden px-4 py-3 font-medium 2xl:table-cell">
+                  <th scope="col" className="hidden px-4 py-3 font-medium @3xl:table-cell">
                     Status
                   </th>
                   <th scope="col" className="px-2 py-3 text-right font-medium">
@@ -142,27 +142,35 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
                             </button>
                             <p className="truncate text-label text-muted-foreground">
                               PDF · {formatBytes(current.sizeBytes)} · {current.uploadedBy}
-                              <span className="2xl:hidden"> · {formatDate(current.createdAt)}</span>
+                              <span className="@3xl:hidden">
+                                {" "}
+                                · {formatDate(current.createdAt)}
+                              </span>
                               {doc.origin === "CLIENT" && " · Client upload"}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="hidden px-4 py-3 text-body-sm text-muted-foreground xl:table-cell">
+                      <td className="hidden px-4 py-3 text-body-sm text-muted-foreground @xl:table-cell">
                         {DOCUMENT_CATEGORY_LABEL[doc.category]}
                       </td>
                       <td className="px-4 py-3 font-mono text-label whitespace-nowrap">
                         v{current.versionNumber}
+                        {current.kind === "SIGNED" && (
+                          <Badge variant="success" className="ml-2 @3xl:hidden">
+                            Signed
+                          </Badge>
+                        )}
                         {doc.versionCount > 1 && (
                           <span className="block text-muted-foreground">
                             +{doc.versionCount - 1} earlier
                           </span>
                         )}
                       </td>
-                      <td className="hidden px-4 py-3 font-mono text-label whitespace-nowrap text-muted-foreground 2xl:table-cell">
+                      <td className="hidden px-4 py-3 font-mono text-label whitespace-nowrap text-muted-foreground @3xl:table-cell">
                         {formatDate(current.createdAt)}
                       </td>
-                      <td className="hidden px-4 py-3 2xl:table-cell">
+                      <td className="hidden px-4 py-3 @3xl:table-cell">
                         {current.kind === "SIGNED" ? (
                           <Badge variant="success">Signed</Badge>
                         ) : (
