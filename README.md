@@ -281,8 +281,11 @@ reminder**, **Resend link** (old link revoked, expiry extended), **Revoke**, the
 LOCKED` and an expiring lock, so concurrent senders never send twice and a crashed sender's rows are retried;
   failures back off exponentially (30 s → 1 h) and stop as `FAILED` after 5 attempts; the outbox id is the Resend
   `Idempotency-Key`. An email whose link was revoked before sending is cancelled.
-- **Providers**: `console` (development/CI: logs that an email was sent, never the link) and **Resend** over its HTTP
-  API (`RESEND_API_KEY`, `EMAIL_FROM`). Missing settings produce a clear error, not silent loss.
+- **Providers**: `console` (development/CI: logs that an email was sent, never the link), **Resend** over its HTTP
+  API (`RESEND_API_KEY`, `EMAIL_FROM`) and **SMTP** (`SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`; host and port default to
+  Gmail over TLS, so a Gmail app password works without a domain). Missing settings produce a clear error, not
+  silent loss. The email log states which provider is active and marks log-only emails as "logged only", so it never
+  implies inbox delivery that did not happen.
 - **Templates**: request invitation, reminder, changes requested, signature invitation, signature reminder, signed
   copy (PDF attached), and firm notices for client uploads and signatures — Vale & Hart branding, HTML and text.
 - **Demo email log** (`DEMO_MODE=true`, admin only): every email as the recipient reads it, with an **Open client
@@ -387,8 +390,8 @@ Vercel (app) + Supabase (database and storage). Local development and CI need no
    localhost), `DATABASE_URL` (transaction pooler, port **6543** — not `DIRECT_URL`, which the
    build does not need) and `DATABASE_SSL_CA`, `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=docket-documents`, `APP_ENCRYPTION_KEY`, `DEMO_MODE=true`,
-   and either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM` or `EMAIL_PROVIDER=console` (emails then
-   appear only in the email log). Optionally `CRON_SECRET`.
+   and either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`, `EMAIL_PROVIDER=smtp` + `SMTP_USER` +
+   `SMTP_PASS` + `EMAIL_FROM`, or `EMAIL_PROVIDER=console` (emails then appear only in the email log). Optionally `CRON_SECRET`.
 3. **Resend**: without a verified domain, Resend only delivers to the account owner's address — keep
    `DEMO_MODE=true` so reviewers use the email log.
 

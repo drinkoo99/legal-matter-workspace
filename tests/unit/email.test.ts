@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decryptSecret, encryptSecret } from "@/server/email/crypto";
 import { retryDelaySeconds } from "@/server/email/outbox";
 import { resolveEmailProvider } from "@/server/email/providers";
@@ -132,5 +132,57 @@ describe("email log delivery labels", () => {
     expect(deliveryOf("SENT", "4ef9a417-resend-id")).toBe("provider");
     expect(deliveryOf("QUEUED", null)).toBeNull();
     expect(deliveryOf("FAILED", null)).toBeNull();
+  });
+});
+
+describe("SMTP provider", () => {
+  const env = {
+    EMAIL_PROVIDER: "smtp",
+    SMTP_USER: "firm@gmail.example",
+    SMTP_PASS: "app-password",
+    EMAIL_FROM: "Vale & Hart LLP <firm@gmail.example>",
+  };
+
+  it("names every missing setting without echoing values, and defaults to Gmail over TLS", async () => {
+    const { resolveEmailProvider, smtpSettings } = await import("@/server/email/providers");
+    expect(() =>
+      resolveEmailProvider({ EMAIL_PROVIDER: "smtp", SMTP_PASS: "secret-value" }),
+    ).toThrow(/SMTP_USER, EMAIL_FROM/);
+    expect(() =>
+      resolveEmailProvider({ EMAIL_PROVIDER: "smtp", SMTP_PASS: "secret-value" }),
+    ).not.toThrow(/secret-value/);
+    expect(resolveEmailProvider(env).name).toBe("smtp");
+    expect(smtpSettings(env)).toMatchObject({ host: "smtp.gmail.com", port: 465 });
+    expect(() => smtpSettings({ ...env, SMTP_PORT: "abc" })).toThrow(/SMTP_PORT/);
+  });
+
+  it("sends the outbox id as Message-ID, with recipient name, both bodies and the PDF attachment", async () => {
+    const nodemailer = (await import("nodemailer")).default;
+    const { smtpProvider, smtpSettings } = await import("@/server/email/providers");
+    const transport = nodemailer.createTransport({ streamTransport: true, buffer: true });
+    const spy = vi.spyOn(transport, "sendMail");
+    const provider = smtpProvider(smtpSettings(env), transport);
+    const sent = await provider.send({
+      id: "6f1c0d8e-0000-4000-8000-000000000001",
+      to: "client@example.com",
+      toName: 'Maya "MO" <Okafor>',
+      subject: "Please sign: Agreement",
+      html: "<p>Hello</p>",
+      text: "Hello",
+      attachments: [{ filename: "signed.pdf", content: new TextEncoder().encode("%PDF-1.7 test") }],
+    });
+    expect(sent.messageId).toBe(
+      "<docket-outbox-6f1c0d8e-0000-4000-8000-000000000001@smtp.gmail.com>",
+    );
+    const raw = (await spy.mock.results[0].value).message.toString();
+    expect(raw).toMatch(
+      /Message-ID:\s+<docket-outbox-6f1c0d8e-0000-4000-8000-000000000001@smtp\.gmail\.com>/,
+    );
+    expect(raw).toContain("To: Maya MO Okafor <client@example.com>");
+    expect(raw).toContain('From: "Vale & Hart LLP" <firm@gmail.example>');
+    expect(raw).toContain("Subject: Please sign: Agreement");
+    expect(raw).toMatch(/Content-Type: text\/plain/);
+    expect(raw).toMatch(/Content-Type: text\/html/);
+    expect(raw).toMatch(/Content-Type: application\/pdf; name=signed\.pdf/);
   });
 });

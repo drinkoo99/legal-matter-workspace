@@ -35,7 +35,7 @@ export function EmailLogView() {
       api<{
         items: EmailLogItem[];
         summary: Record<string, number>;
-        delivery: "resend" | "console" | "misconfigured";
+        delivery: "resend" | "smtp" | "console" | "misconfigured";
       }>("/api/emails"),
     retry: false,
   });
@@ -72,11 +72,13 @@ export function EmailLogView() {
         </p>
         {log.data && (
           <p className="mt-2 max-w-2xl text-body-sm" data-testid="email-delivery-mode">
-            {log.data.delivery === "resend" ? (
+            {log.data.delivery === "resend" || log.data.delivery === "smtp" ? (
               <>
-                <strong className="font-medium">Delivery: Resend.</strong> &ldquo;Sent&rdquo; means
-                Resend accepted the email; arrival in the inbox is up to the recipient&apos;s
-                provider.
+                <strong className="font-medium">
+                  Delivery: {log.data.delivery === "resend" ? "Resend" : "SMTP"}.
+                </strong>{" "}
+                &ldquo;Sent&rdquo; means the mail server accepted the email; arrival in the inbox is
+                up to the recipient&apos;s provider.
               </>
             ) : log.data.delivery === "console" ? (
               <>

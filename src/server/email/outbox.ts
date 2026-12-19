@@ -262,7 +262,7 @@ export const deliveryOf = (status: string, providerMessageId: string | null) =>
   status !== "SENT" ? null : providerMessageId?.startsWith("console-") ? "logged" : "provider";
 
 /** Which provider the server is configured with right now (no secrets), for the email log. */
-export function emailDeliveryMode(): "resend" | "console" | "misconfigured" {
+export function emailDeliveryMode(): "resend" | "smtp" | "console" | "misconfigured" {
   try {
     return resolveEmailProvider().name;
   } catch {
