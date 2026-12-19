@@ -193,5 +193,9 @@ test("admin sees the client's signature in notifications and the email log", asy
   await expect(emails.getByText(`Signed: ${CLIENT_DOC}`).first()).toBeVisible();
   await admin.getByRole("button", { name: "Send pending emails" }).click();
   await expect(emails.getByText("queued")).toHaveCount(0);
+  // The console provider only logs: the log must say so instead of claiming delivery.
+  await expect(admin.getByTestId("email-delivery-mode")).toContainText("Delivery: log only");
+  await expect(emails.getByText("logged only").first()).toBeVisible();
+  await expect(emails.getByText(/^sent$/)).toHaveCount(0);
   await admin.screenshot({ path: "test-results/screens/email-log.png", fullPage: true });
 });

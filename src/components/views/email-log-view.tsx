@@ -31,7 +31,12 @@ export function EmailLogView() {
   const [open, setOpen] = useState<string | null>(null);
   const log = useQuery({
     queryKey: ["emails"],
-    queryFn: () => api<{ items: EmailLogItem[]; summary: Record<string, number> }>("/api/emails"),
+    queryFn: () =>
+      api<{
+        items: EmailLogItem[];
+        summary: Record<string, number>;
+        delivery: "resend" | "console" | "misconfigured";
+      }>("/api/emails"),
     retry: false,
   });
   const send = useMutation({
@@ -65,6 +70,30 @@ export function EmailLogView() {
           Demo mode: the emails Docket sent to clients, with their secure links, so reviewers can
           open the client pages without access to the clients&apos; inboxes.
         </p>
+        {log.data && (
+          <p className="mt-2 max-w-2xl text-body-sm" data-testid="email-delivery-mode">
+            {log.data.delivery === "resend" ? (
+              <>
+                <strong className="font-medium">Delivery: Resend.</strong> &ldquo;Sent&rdquo; means
+                Resend accepted the email; arrival in the inbox is up to the recipient&apos;s
+                provider.
+              </>
+            ) : log.data.delivery === "console" ? (
+              <>
+                <strong className="font-medium">Delivery: log only.</strong> No email provider is
+                configured, so emails are recorded here and in the server log but do not reach any
+                inbox.
+              </>
+            ) : (
+              <>
+                <strong className="font-medium text-status-danger">
+                  Delivery: not configured.
+                </strong>{" "}
+                Emails cannot be sent until the email provider settings are completed.
+              </>
+            )}
+          </p>
+        )}
       </PageHeader>
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         {log.isError ? (
@@ -97,8 +126,14 @@ export function EmailLogView() {
                   >
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{email.subject}</span>
-                      <Badge variant={STATUS[email.status] ?? "neutral"}>
-                        {email.status.toLowerCase()}
+                      <Badge
+                        variant={
+                          email.delivery === "logged"
+                            ? "neutral"
+                            : (STATUS[email.status] ?? "neutral")
+                        }
+                      >
+                        {email.delivery === "logged" ? "logged only" : email.status.toLowerCase()}
                       </Badge>
                     </span>
                     <span className="block text-body-sm text-muted-foreground">

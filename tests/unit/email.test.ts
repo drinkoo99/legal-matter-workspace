@@ -124,3 +124,13 @@ describe("link state", () => {
     );
   });
 });
+
+describe("email log delivery labels", () => {
+  it("never presents a console-logged email as delivered", async () => {
+    const { deliveryOf } = await import("@/server/email/outbox");
+    expect(deliveryOf("SENT", "console-123")).toBe("logged");
+    expect(deliveryOf("SENT", "4ef9a417-resend-id")).toBe("provider");
+    expect(deliveryOf("QUEUED", null)).toBeNull();
+    expect(deliveryOf("FAILED", null)).toBeNull();
+  });
+});

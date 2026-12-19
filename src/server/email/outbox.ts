@@ -253,7 +253,22 @@ export type EmailLogItem = {
   sentAt: string | null;
   text: string;
   link: string | null;
+  /** How a SENT email left Docket: handed to a real provider, or only written to the server log. */
+  delivery: "provider" | "logged" | null;
 };
+
+/** The console provider's message ids start with "console-": such emails never reach an inbox. */
+export const deliveryOf = (status: string, providerMessageId: string | null) =>
+  status !== "SENT" ? null : providerMessageId?.startsWith("console-") ? "logged" : "provider";
+
+/** Which provider the server is configured with right now (no secrets), for the email log. */
+export function emailDeliveryMode(): "resend" | "console" | "misconfigured" {
+  try {
+    return resolveEmailProvider().name;
+  } catch {
+    return "misconfigured";
+  }
+}
 
 /**
  * Recent emails as the recipient sees them, including the working link — only for an
@@ -277,6 +292,7 @@ export async function listEmailLog(limit = 50): Promise<EmailLogItem[]> {
       bodyText: true,
       tokenCiphertext: true,
       accessTokenPurpose: true,
+      providerMessageId: true,
     },
   });
   return rows.map((row) => {
@@ -304,6 +320,7 @@ export async function listEmailLog(limit = 50): Promise<EmailLogItem[]> {
       sentAt: row.sentAt?.toISOString() ?? null,
       text: link ? fillLink(row.bodyText, link) : row.bodyText,
       link,
+      delivery: deliveryOf(row.status, row.providerMessageId),
     };
   });
 }
