@@ -181,6 +181,15 @@ test("admin sees the client's signature in notifications and the email log", asy
     .getByRole("link", { name: /Notifications/ })
     .click();
   await expect(admin.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
+  await expect(admin.getByRole("region", { name: "Pending actions" })).toContainText(
+    "awaiting signature",
+  );
+  await expect(
+    admin
+      .getByRole("list", { name: "Notifications" })
+      .getByText(/opened “.+” for signature/)
+      .first(),
+  ).toBeVisible();
   await admin.getByRole("button", { name: "Mark all as read" }).click();
   await expect(admin.getByText("0 unread")).toBeVisible();
 

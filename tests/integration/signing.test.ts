@@ -160,7 +160,12 @@ describe("the client signs", () => {
     expect(events.find((e) => e.type === "SIGNATURE_SIGNED")).toMatchObject({
       actor_type: "CLIENT",
     });
-    expect((await pool.query(`SELECT 1 FROM notifications`)).rowCount).toBe(1);
+    // The firm hears about the client opening the link (once) and about the signature.
+    const notes = (await pool.query(`SELECT title FROM notifications ORDER BY created_at`)).rows;
+    expect(notes.map((n) => n.title)).toEqual([
+      expect.stringMatching(/opened “.+” for signature \(MAT-\d{4}-\d{3}\)$/),
+      expect.stringMatching(/signed “.+” \(MAT-\d{4}-\d{3}\)$/),
+    ]);
 
     // Signing again is harmless: same state, no second version.
     expect((await sign(token)).body.state).toBe("signed");

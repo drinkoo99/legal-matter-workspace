@@ -96,7 +96,7 @@ export function ClientDetailView() {
       />
 
       <div className="grid gap-10 lg:grid-cols-12">
-        <section aria-labelledby="contact-heading" className="lg:col-span-4">
+        <section aria-labelledby="contact-heading" className="min-w-0 lg:col-span-4">
           <SectionHeading id="contact-heading" title="Contact" />
           <div className="space-y-3 rounded-lg border border-border bg-card p-4">
             <div>
@@ -126,7 +126,7 @@ export function ClientDetailView() {
           </div>
         </section>
 
-        <section aria-labelledby="client-matters-heading" className="lg:col-span-8">
+        <section aria-labelledby="client-matters-heading" className="min-w-0 lg:col-span-8">
           <SectionHeading
             id="client-matters-heading"
             title="Matters"

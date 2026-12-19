@@ -803,6 +803,10 @@ export async function viewSigning(token: string): Promise<ClientSigningView> {
           client: loaded.request.signerName,
           signatureRequestId: loaded.request.id,
           metadata: { title: loaded.request.document.title },
+          notify: {
+            title: `${loaded.request.signerName} opened “${loaded.request.document.title}” for signature (${loaded.request.document.matter.reference})`,
+            href: `/matters/${loaded.request.matterId}`,
+          },
         });
       }
     });

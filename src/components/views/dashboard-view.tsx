@@ -59,12 +59,12 @@ export function DashboardView() {
         <>
           <Stats data={data} loading={isLoading} />
           <div className="grid gap-8 lg:grid-cols-12">
-            <div className="space-y-8 lg:col-span-8">
+            <div className="min-w-0 space-y-8 lg:col-span-8">
               <NeedsAttention data={data} loading={isLoading} />
               <SigningInProgress data={data} loading={isLoading} />
               <RecentMatters data={data} loading={isLoading} />
             </div>
-            <div className="space-y-8 lg:col-span-4">
+            <div className="min-w-0 space-y-8 lg:col-span-4">
               <UpcomingDates data={data} loading={isLoading} />
               <RecentActivity data={data} loading={isLoading} />
             </div>

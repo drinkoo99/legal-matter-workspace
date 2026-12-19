@@ -9,13 +9,22 @@ import { EmptyState, ErrorState, RowsSkeleton } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
-import { useNotifications } from "@/lib/queries";
+import { useDashboard, useNotifications } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export function NotificationsView() {
   useBreadcrumbs([{ label: "Notifications" }]);
   const { data, isLoading, isError, error, refetch } = useNotifications();
   const markRead = useMarkRead();
+  const dashboard = useDashboard();
+  const counts = dashboard.data?.counts;
+  const pending = counts
+    ? [
+        { label: "to review", value: counts.needsReview },
+        { label: "awaiting signature", value: counts.awaitingSignature },
+        { label: "overdue tasks", value: counts.overdueTasks },
+      ]
+    : [];
   return (
     <div className="space-y-6">
       <PageHeader
@@ -31,6 +40,30 @@ export function NotificationsView() {
           </Button>
         }
       />
+      {counts && (
+        <section
+          aria-label="Pending actions"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border bg-card px-4 py-3"
+        >
+          <h2 className="font-sans text-body-sm font-medium">Pending actions</h2>
+          {pending.map((p) => (
+            <span key={p.label} className="text-body-sm text-muted-foreground">
+              <span
+                className={cn(
+                  "mr-1 font-mono font-medium",
+                  p.value > 0 ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {p.value}
+              </span>
+              {p.label}
+            </span>
+          ))}
+          <Link href="/dashboard" className="ml-auto text-body-sm text-primary hover:underline">
+            Open dashboard
+          </Link>
+        </section>
+      )}
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         {isError ? (
           <ErrorState
@@ -44,7 +77,7 @@ export function NotificationsView() {
           <EmptyState
             icon={Bell}
             title="No notifications yet"
-            description="Client uploads and signatures appear here."
+            description="Client uploads, opened signing links and signatures appear here."
           />
         ) : (
           <ul className="divide-y divide-border" aria-label="Notifications">

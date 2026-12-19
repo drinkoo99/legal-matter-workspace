@@ -111,13 +111,13 @@ export function MatterWorkspace() {
       {archived && <ArchivedNotice matter={matter} />}
 
       <div className="grid gap-10 lg:grid-cols-12">
-        <div className="space-y-10 lg:col-span-8">
+        <div className="min-w-0 space-y-10 lg:col-span-8">
           <Overview matter={matter} />
           <RequestsPanel matter={matter} />
           <SignaturesPanel matter={matter} />
           <DocumentsPanel matter={matter} />
         </div>
-        <div className="space-y-10 lg:col-span-4">
+        <div className="min-w-0 space-y-10 lg:col-span-4">
           <TasksPanel matter={matter} />
           <NotesPanel matterId={matter.id} archived={archived} />
           <ActivityTimeline matterId={matter.id} />
@@ -180,7 +180,7 @@ function Overview({ matter }: { matter: MatterDetail }) {
         <p className="text-body-sm text-muted-foreground">No overview has been written yet.</p>
       )}
 
-      <div className="mt-6 grid gap-6 border-t border-border pt-5 sm:grid-cols-3">
+      <div className="mt-6 grid gap-6 border-t border-border pt-5 sm:grid-cols-3 [&>*]:min-w-0">
         <div>
           <h3 className="mb-2 font-sans text-label font-medium tracking-wide text-muted-foreground uppercase">
             Client contact
@@ -261,13 +261,13 @@ function WorkspaceSkeleton() {
         <Skeleton className="h-4 w-1/3" />
       </div>
       <div className="grid gap-10 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-8">
+        <div className="min-w-0 space-y-3 lg:col-span-8">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-5/6" />
           <Skeleton className="h-4 w-2/3" />
         </div>
-        <div className="space-y-3 lg:col-span-4">
+        <div className="min-w-0 space-y-3 lg:col-span-4">
           <Skeleton className="h-6 w-24" />
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
