@@ -15,28 +15,36 @@ The demo runs with `DEMO_MODE=true`. Every email the app sends (requests, signin
 copies) appears under **Email log** in the sidebar, with an **Open client link** button. Reviewers can act as the
 client without an inbox. All names, matters and documents are fictional.
 
-**Email on the hosted demo is log-only.** The seeded clients have fictional `.example` addresses, so the hosted demo
-uses the `console` provider: emails are composed, queued and recorded exactly as they would be sent, and the Email
-log says "Delivery: log only", but nothing leaves the server. Real delivery is implemented and unit-tested for
-**Resend** and **SMTP** (for example Gmail with an app password); it is switched on with environment variables only
-(see [Deploying](#deploying)).
+**Hosted demo data.** The hosted demo holds exactly five fictional client companies, one matter each, in different
+industries. Each matter has a primary agreement (a fictional PDF marked as test material on every page) plus earlier
+working documents, tasks, notes and key dates:
 
-**Sample data.** Fourteen fictional matters for four clients. Six of them carry worked examples, so every workflow
-can be seen without creating anything first:
+| Matter       | Company (fictional)                 | Primary document                         |
+| ------------ | ----------------------------------- | ---------------------------------------- |
+| MAT-2026-017 | NovaTech Solutions LLC (software)   | Software Development Agreement (v2)      |
+| MAT-2026-018 | Atlas Construction Group            | Construction Services Agreement (v2)     |
+| MAT-2026-019 | Meridian Consulting Ltd.            | Consulting Services Agreement (v2)       |
+| MAT-2026-020 | Vertex Commerce Ltd. (e-commerce)   | E-commerce Supplier Agreement (v2)       |
+| MAT-2026-023 | HarborLine Logistics Ltd. (freight) | Freight and Logistics Services Agreement |
 
-| Matter           | What it shows                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **MAT-2026-014** | Lease with two versions, out for the client's signature (viewed, not yet signed); a client upload waiting for review |
-| **MAT-2026-012** | Agreement signed by the client (stamped copy, certificate page, evidence); an accepted client upload                 |
-| **MAT-2026-011** | Client upload sent back with a correction request; a disclosure letter signed by the firm                            |
-| **MAT-2026-013** | A document request still waiting for the client; a draft for comment                                                 |
-| MAT-2026-001/005 | Tasks with due dates and internal notes                                                                              |
+MAT-2026-017 also has a client upload waiting for review. The original seed matters (MAT-2026-001 to 014, four
+clients) are archived on the hosted demo and can be seen with the **Archived** switch on the Matters and Clients pages.
+
+**Email.** Two of the five companies have fictional `.example` addresses; three use test inboxes owned by the author,
+so that real delivery can be verified. The Email log always states which provider is active: with **SMTP** (Gmail
+app password) or **Resend**, emails are really sent; with `console`, they are composed, queued and recorded exactly as
+they would be sent, but nothing leaves the server. Either way the Email log shows every email with an **Open client
+link** button, so no inbox is needed to act as the client.
+
+**Local setup** (`npm run db:seed` and `npm run db:seed:workflows`) creates the original fictional sample data instead:
+fourteen matters for four `.example` clients, with worked examples of every workflow (versions, a signature in
+progress, client- and firm-signed documents, requests in every review state).
 
 ## Reviewer walkthrough (about 10 minutes)
 
 1. **Dashboard.** Open matters, items needing review, signatures in progress, deadlines this week, upcoming dates
    and recent activity.
-2. **Matters.** Search, filter (status, priority, practice area), sort, then open **MAT-2026-014**. Edit the matter
+2. **Matters.** Search, filter (status, priority, practice area), sort, then open **MAT-2026-017**. Edit the matter
    (status, priority, key dates and deadlines), add a task, complete it, and add an internal note. Each change
    appears in the **Activity timeline**.
 3. **Documents.** In the matter, use **Upload document** (any PDF), preview it, upload a new version and open the
@@ -425,7 +433,8 @@ Vercel (app) + Supabase (database and storage). Local development and CI need no
 
 ## Demo walkthrough (short version)
 
-Sign in as the seeded administrator and open **MAT-2026-014**:
+Sign in as the administrator and open **MAT-2026-023** (HarborLine Logistics, a fictional `.example` client, so no
+real inbox is involved; locally, any seeded matter such as **MAT-2026-014**):
 
 1. **Documents → Upload document** (any PDF), then **… → Request signature**: click on a page, **Send**.
 2. **Email log → Open client link** (signature invitation): review, **Continue to sign**, draw, consent, **Sign**.
@@ -486,8 +495,8 @@ build and all three suites against a fresh PostgreSQL 17 service on every push.
   certificate page, audit trail), not a cryptographic PAdES/X.509 signature. The signer's IP comes from
   `X-Forwarded-For` (`0.0.0.0` when absent, e.g. local development). A failed stamping leaves its claim to expire
   (≤ 90 s) before another attempt. The client's signing link keeps serving the signed copy until it expires.
-- **Email on the hosted demo** is log-only (console provider, fictional `.example` recipients); real delivery through
-  Resend or SMTP is implemented and unit-tested but is not switched on there.
+- **Email delivery** depends on the configured provider (see the Email log). Real delivery through Gmail SMTP was
+  verified end to end (email received, secure link used, upload received); Resend is implemented and unit-tested.
 - **Accessibility:** keyboard operable throughout (the signature field moves with the arrow keys and resizes with
   `+`/`−`), and axe-core finds no serious or critical WCAG 2.1 A/AA issues on the screens it checks; no manual
   screen-reader audit was done.
