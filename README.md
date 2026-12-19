@@ -33,7 +33,8 @@ client without an inbox. All names, matters and documents are fictional.
    signature, accept the consent and **Sign**. The matter shows **Sent → Viewed → Started → Signed** with times,
    the stamped PDF is stored as a new version, and **Evidence** shows signer, IP, browser and SHA-256 hashes.
 6. **Admin signing.** On any unsigned document, including a client upload, use **… → Sign as Eleanor Vance**.
-7. **Notifications.** The bell and the **Notifications** page show client uploads and signatures.
+7. **Notifications.** The bell and the **Notifications** page show client uploads, signing links being opened and
+   signatures, with a summary of pending actions (items to review, signatures in progress, overdue tasks).
 8. **Secure links.** Reopen a used, replaced, revoked or cancelled link: each shows a clear explanation and no
    longer accepts actions.
 
@@ -290,7 +291,7 @@ LOCKED` and an expiring lock, so concurrent senders never send twice and a crash
   copy (PDF attached), and firm notices for client uploads and signatures — Vale & Hart branding, HTML and text.
 - **Demo email log** (`DEMO_MODE=true`, admin only): every email as the recipient reads it, with an **Open client
   link** button, so reviewers can play the client without an inbox.
-- **In-app notifications**: client uploads and signatures create a notification in the same transaction; the top-bar
+- **In-app notifications**: client uploads, a client first opening a signing link, and signatures create a notification in the same transaction; the top-bar
   bell shows the unread count and latest items, with a full list at `/notifications` and "Mark all as read".
 
 ## Authentication and security
@@ -431,7 +432,7 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
   signing journeys (field placement → client draws and signs → admin downloads the stamped PDF; admin typed
   signature) and notifications plus the demo email log. It resets and seeds `docket_test` itself; `docket_dev` is never touched.
 
-Current totals: 77 unit, 224 integration and 25 end-to-end tests. CI (GitHub Actions) runs format, lint, typecheck,
+Current totals: 80 unit, 224 integration and 26 end-to-end tests. CI (GitHub Actions) runs format, lint, typecheck,
 build and all three suites against a fresh PostgreSQL 17 service on every push.
 
 ## Decisions and limitations
