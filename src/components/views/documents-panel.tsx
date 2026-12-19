@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  Archive,
   Download,
   Eye,
   FileSignature,
   FileText,
   History,
   MoreHorizontal,
+  Pencil,
   PenLine,
   Upload,
 } from "lucide-react";
@@ -28,6 +30,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,6 +38,7 @@ import { errorMessage } from "@/lib/api-client";
 import { DOCUMENT_CATEGORY_LABEL } from "@/lib/domain";
 import { formatBytes, formatDate, formatDateTime } from "@/lib/format";
 import { type DocumentItem, type MatterDetail, useDocument, useDocuments } from "@/lib/queries";
+import { ArchiveDocumentDialog, ArchivedDocuments, EditDocumentDialog } from "./document-actions";
 import { PdfPreviewDialog, type PreviewTarget } from "./pdf-preview-dialog";
 import { UploadDocumentDialog, type UploadTarget } from "./upload-document-dialog";
 import { useDownload } from "./use-download";
@@ -49,6 +53,8 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
   const [uploadTarget, setUploadTarget] = useState<UploadTarget>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const [history, setHistory] = useState<DocumentItem | null>(null);
+  const [editing, setEditing] = useState<DocumentItem | null>(null);
+  const [archiving, setArchiving] = useState<DocumentItem | null>(null);
   const documents = data?.items ?? [];
 
   const openUpload = (target: UploadTarget) => {
@@ -241,6 +247,17 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
                                   </DropdownMenuItem>
                                 </>
                               )}
+                              {!archived && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => setEditing(doc)}>
+                                    <Pencil aria-hidden /> Edit details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setArchiving(doc)}>
+                                    <Archive aria-hidden /> Archive document
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
@@ -253,6 +270,18 @@ export function DocumentsPanel({ matter }: { matter: MatterDetail }) {
           </div>
         )}
       </div>
+
+      <ArchivedDocuments matterId={matter.id} matterArchived={archived} />
+      <EditDocumentDialog
+        matterId={matter.id}
+        document={editing}
+        onClose={() => setEditing(null)}
+      />
+      <ArchiveDocumentDialog
+        matterId={matter.id}
+        document={archiving}
+        onClose={() => setArchiving(null)}
+      />
 
       <UploadDocumentDialog
         matterId={matter.id}

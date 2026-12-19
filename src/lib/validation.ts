@@ -174,6 +174,20 @@ export const uploadFinalizeSchema = z.object({
 });
 export type UploadFinalizeInput = z.infer<typeof uploadFinalizeSchema>;
 
+export const documentUpdateSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(200, "Title must be at most 200 characters"),
+  category: z.enum(DOCUMENT_CATEGORIES, "Choose a category"),
+});
+export type DocumentUpdateInput = z.infer<typeof documentUpdateSchema>;
+
+export const documentListQuerySchema = z.object({
+  archived: z.enum(["true", "false"]).optional().default("false"),
+});
+
 export const fileUrlQuerySchema = z.object({
   disposition: z.enum(["inline", "attachment"]).optional().default("inline"),
 });

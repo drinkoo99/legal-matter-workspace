@@ -177,7 +177,8 @@ function ProfileMenu({ admin }: { admin: ShellAdmin }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="gap-1.5 px-1.5" aria-label={`Account: ${admin.name}`}>
+        <Button variant="ghost" className="gap-1.5 px-1.5">
+          <span className="sr-only">Account: {admin.name}</span>
           <span
             aria-hidden
             className="flex size-7 items-center justify-center rounded-full bg-primary text-label font-medium text-primary-foreground"

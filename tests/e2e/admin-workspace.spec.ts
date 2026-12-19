@@ -42,7 +42,8 @@ test("signs in and shows the dashboard with real figures", async () => {
     /Good (morning|afternoon|evening), Eleanor/,
   );
   // The seed has 12 open matters (14 in total, one on hold and one closed).
-  await expect(page.getByRole("link", { name: /Open matters\s*12/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open matters" })).toBeVisible();
+  await expect(page.locator("dl > div").filter({ hasText: "Open matters" })).toContainText("12");
   await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
   await page.screenshot({ path: "test-results/screens/dashboard.png", fullPage: true });
 });

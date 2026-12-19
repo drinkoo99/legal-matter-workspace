@@ -15,6 +15,23 @@ The demo runs with `DEMO_MODE=true`. Every email the app sends (requests, signin
 copies) appears under **Email log** in the sidebar, with an **Open client link** button. Reviewers can act as the
 client without an inbox. All names, matters and documents are fictional.
 
+**Email on the hosted demo is log-only.** The seeded clients have fictional `.example` addresses, so the hosted demo
+uses the `console` provider: emails are composed, queued and recorded exactly as they would be sent, and the Email
+log says "Delivery: log only", but nothing leaves the server. Real delivery is implemented and unit-tested for
+**Resend** and **SMTP** (for example Gmail with an app password); it is switched on with environment variables only
+(see [Deploying](#deploying)).
+
+**Sample data.** Fourteen fictional matters for four clients. Six of them carry worked examples, so every workflow
+can be seen without creating anything first:
+
+| Matter           | What it shows                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **MAT-2026-014** | Lease with two versions, out for the client's signature (viewed, not yet signed); a client upload waiting for review |
+| **MAT-2026-012** | Agreement signed by the client (stamped copy, certificate page, evidence); an accepted client upload                 |
+| **MAT-2026-011** | Client upload sent back with a correction request; a disclosure letter signed by the firm                            |
+| **MAT-2026-013** | A document request still waiting for the client; a draft for comment                                                 |
+| MAT-2026-001/005 | Tasks with due dates and internal notes                                                                              |
+
 ## Reviewer walkthrough (about 10 minutes)
 
 1. **Dashboard.** Open matters, items needing review, signatures in progress, deadlines this week, upcoming dates
@@ -23,7 +40,8 @@ client without an inbox. All names, matters and documents are fictional.
    (status, priority, key dates and deadlines), add a task, complete it, and add an internal note. Each change
    appears in the **Activity timeline**.
 3. **Documents.** In the matter, use **Upload document** (any PDF), preview it, upload a new version and open the
-   version history. The sidebar **Documents** page and the top-bar search (`Ctrl K`) find documents across all
+   version history. **… → Edit details** renames or re-categorises a document; **… → Archive document** takes it out
+   of the library (all versions kept, **Archived documents → Restore** brings it back). The sidebar **Documents** page and the top-bar search (`Ctrl K`) find documents across all
    matters.
 4. **Client document request.** **Document requests → Request document**. Then **Email log → Open client link** and
    upload a PDF as the client. Back in the matter: **Review → Request changes** (the client gets a new link and your
@@ -46,7 +64,7 @@ client without an inbox. All names, matters and documents are fictional.
 | Matter management        | Matters list and detail: create, edit, archive/restore, status, priority, key dates         |
 | Tasks & notes            | Matter detail: tasks (due dates, overdue, done) and internal notes                          |
 | Search & filters         | Matters, clients and documents pages, plus global search over all three                     |
-| Document library         | Upload, preview, download and immutable versions in each matter                             |
+| Document library         | Upload, preview, download, immutable versions; rename, re-categorise, archive and restore   |
 | Client document requests | Secure upload links; uploads become versions of the request's document                      |
 | Document review          | Review dialog: accept or request changes; outstanding counts on the dashboard               |
 | Matter activity          | Dated, append-only activity timeline per matter                                             |
@@ -81,6 +99,7 @@ cp .env.example .env.local  # then set SEED_ADMIN_PASSWORD and APP_ENCRYPTION_KE
 npm run db:up               # PostgreSQL 17 on localhost:5433 (docket_dev + docket_test)
 npm run db:migrate          # apply migrations
 npm run db:seed             # fictional data (re-runnable)
+npm run db:seed:workflows   # worked examples: versions, requests, signatures (re-runnable, additive)
 npm run dev
 ```
 
@@ -150,6 +169,7 @@ configured, so a migration can never run through port 6543 by accident. Never se
 | `npm run db:up`                  | Start local PostgreSQL (Docker)                             |
 | `npm run db:migrate`             | Apply migrations (`prisma migrate deploy`)                  |
 | `npm run db:seed`                | Seed fictional data                                         |
+| `npm run db:seed:workflows`      | Add the worked examples through the app's services          |
 | `npm run db:check`               | Read-only connectivity check of the configured database     |
 | `npm run storage:supabase:setup` | Create/verify the private Supabase bucket (`.env.supabase`) |
 | `npm run db:supabase:seed`       | Seed the demo data into Supabase (deliberate, one-off)      |
@@ -223,6 +243,13 @@ name `docket-documents`, **Public bucket off**, allowed MIME type `application/p
 variables (and optionally `MAX_UPLOAD_MB`, default 25).
 
 **Preview:** react-pdf renders pages to canvas in a dialog; its worker is bundled with the app (no CDN).
+
+**Organising:** `PATCH …/documents/:documentId` renames or re-categorises a document (the versions never change), and
+`POST …/archive` / `…/restore` take it out of the library, the Documents page and search, or bring it back. An
+archived document keeps every version and its history but cannot get new versions or signatures. Archiving is
+refused while a client request for it is open or a signature is in progress, so no live client link ever points at
+an archived document. Each change is audited (`DOCUMENT_UPDATED`, added by an additive migration, and
+`DOCUMENT_ARCHIVED`).
 
 ## Client document requests
 
@@ -430,9 +457,11 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
   then rejected), a phone-sized layout, the document journey (upload, preview, download, new version, history,
   previous version), the request journey (request → client upload → changes requested → re-upload → accept), the
   signing journeys (field placement → client draws and signs → admin downloads the stamped PDF; admin typed
-  signature) and notifications plus the demo email log. It resets and seeds `docket_test` itself; `docket_dev` is never touched.
+  signature, including resizing the field from the keyboard), renaming/archiving/restoring a document,
+  notifications plus the demo email log, and automated WCAG 2.1 A/AA checks (axe-core) of the public pages and every
+  main admin screen. It resets and seeds `docket_test` itself; `docket_dev` is never touched.
 
-Current totals: 80 unit, 224 integration and 26 end-to-end tests. CI (GitHub Actions) runs format, lint, typecheck,
+Current totals: 80 unit, 231 integration and 29 end-to-end tests. CI (GitHub Actions) runs format, lint, typecheck,
 build and all three suites against a fresh PostgreSQL 17 service on every push.
 
 ## Decisions and limitations
@@ -457,11 +486,15 @@ build and all three suites against a fresh PostgreSQL 17 service on every push.
   certificate page, audit trail), not a cryptographic PAdES/X.509 signature. The signer's IP comes from
   `X-Forwarded-For` (`0.0.0.0` when absent, e.g. local development). A failed stamping leaves its claim to expire
   (≤ 90 s) before another attempt. The client's signing link keeps serving the signed copy until it expires.
+- **Email on the hosted demo** is log-only (console provider, fictional `.example` recipients); real delivery through
+  Resend or SMTP is implemented and unit-tested but is not switched on there.
+- **Accessibility:** keyboard operable throughout (the signature field moves with the arrow keys and resizes with
+  `+`/`−`), and axe-core finds no serious or critical WCAG 2.1 A/AA issues on the screens it checks; no manual
+  screen-reader audit was done.
 - **Email:** delivery after each action is best effort (`after()`); anything missed waits for the next "Send pending
   emails" or the daily cron (Vercel's free plan allows one cron run per day). Resend needs a verified domain to email
   anyone but the account owner.
-- **Documents:** no deletion or per-document archiving (versions are immutable; archiving the matter hides its
-  documents). Stale
+- **Documents:** no deletion (versions are immutable); documents are archived and restored instead. Stale
   uploads are cleaned up when the next upload starts rather than by a scheduled job; a file whose clean-up fails
   stays as an unreferenced object (logged). Uploads larger than the limit are refused before a URL is issued, and
   Supabase enforces the bucket limit too. The local storage driver is for development and tests only.

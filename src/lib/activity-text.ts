@@ -90,6 +90,16 @@ export function describeActivity(event: Activity): string {
       return `${who} sent a signing reminder for “${str(event.metadata.title) ?? "a document"}”`;
     case "DOCUMENT_UPLOADED":
       return `${who} uploaded “${str(event.metadata.title) ?? "a document"}”`;
+    case "DOCUMENT_ARCHIVED":
+      return `${who} archived “${str(event.metadata.title) ?? "a document"}”`;
+    case "DOCUMENT_UPDATED":
+      if (event.metadata.restored) {
+        return `${who} restored “${str(event.metadata.title) ?? "a document"}”`;
+      }
+      return str(event.metadata.previousTitle) &&
+        event.metadata.previousTitle !== event.metadata.title
+        ? `${who} renamed “${str(event.metadata.previousTitle)}” to “${str(event.metadata.title)}”`
+        : `${who} updated the details of “${str(event.metadata.title) ?? "a document"}”`;
     case "DOCUMENT_VERSION_ADDED":
       return `${who} uploaded version ${String(event.metadata.versionNumber ?? "")} of “${
         str(event.metadata.title) ?? "a document"

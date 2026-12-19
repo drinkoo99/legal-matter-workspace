@@ -6,17 +6,21 @@ import { testDatabaseUrl } from "./test-database";
 
 afterAll(() => pool.end());
 
-function runSeed() {
+function runSeed(script = "prisma/seed.ts", extraArgs: string[] = []) {
   const tsx = createRequire(import.meta.url).resolve("tsx/cli");
-  execFileSync(process.execPath, [tsx, "prisma/seed.ts"], {
+  return execFileSync(process.execPath, [tsx, ...extraArgs, script], {
     stdio: "pipe",
     env: {
       ...process.env,
       DATABASE_URL: testDatabaseUrl(),
       SEED_ADMIN_PASSWORD: "integration-test-password",
+      SEED_VERIFY: "1",
     },
-  });
+  }).toString();
 }
+
+// The workflow seed uses the application services, which import `server-only`.
+const runWorkflowSeed = () => runSeed("prisma/seed-workflows.ts", ["--conditions=react-server"]);
 
 async function counts() {
   const { rows } = await pool.query(`
@@ -45,6 +49,31 @@ describe("seed", () => {
     runSeed();
     expect(await counts()).toEqual(first);
   });
+
+  it("adds demo workflows through the services, additively and only once", async () => {
+    const before = await counts();
+    expect(runWorkflowSeed()).toMatch(/Demo workflows added to MAT-2026-014/);
+    const { rows } = await pool.query(`
+      SELECT (SELECT count(*) FROM documents)::int AS documents,
+             (SELECT count(*) FROM document_versions)::int AS versions,
+             (SELECT count(*) FROM document_versions WHERE kind = 'SIGNED')::int AS signed,
+             (SELECT count(*) FROM signature_requests WHERE status = 'VIEWED')::int AS awaiting,
+             (SELECT count(*) FROM signature_requests WHERE status = 'SIGNED' AND signed_sha256 IS NOT NULL AND signed_version_id IS NOT NULL)::int AS evidence,
+             (SELECT array_agg(status::text ORDER BY status::text) FROM document_requests) AS requests,
+             (SELECT count(*) FROM email_outbox WHERE status <> 'SENT')::int AS unsent`);
+    expect(rows[0]).toMatchObject({
+      documents: 8,
+      signed: 2,
+      awaiting: 1,
+      evidence: 2,
+      requests: ["ACCEPTED", "CHANGES_REQUESTED", "NEEDS_REVIEW", "REQUESTED"],
+      unsent: 0,
+    });
+    expect(rows[0].versions).toBeGreaterThanOrEqual(9);
+    // Existing seeded records are untouched; re-running adds nothing.
+    expect((await counts()).matters).toBe(before.matters);
+    expect(runWorkflowSeed()).toMatch(/already present/);
+  }, 120_000); // starts the seed script twice in child processes
 
   it("stores the administrator password as an Argon2id hash", async () => {
     const { rows } = await pool.query(`SELECT password_hash FROM admin_users`);

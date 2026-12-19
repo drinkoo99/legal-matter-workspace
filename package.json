@@ -24,6 +24,7 @@
     "db:supabase:status": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate status",
     "db:supabase:migrate": "node --env-file=.env.supabase node_modules/prisma/build/index.js migrate deploy",
     "db:supabase:seed": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs prisma/seed.ts",
+    "db:seed:workflows": "node --env-file=.env.local node_modules/tsx/dist/cli.mjs --conditions=react-server prisma/seed-workflows.ts",
     "storage:supabase:setup": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs scripts/storage-setup.ts"
   },
   "engines": {
@@ -55,6 +56,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.5",

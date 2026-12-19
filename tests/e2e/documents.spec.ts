@@ -156,3 +156,42 @@ test("finds the document from the firm-wide Documents page and global search", a
     page.getByRole("heading", { level: 1, name: "Commercial Lease Agreement" }),
   ).toBeVisible();
 });
+
+test("renames, archives and restores the document; its versions are kept", async () => {
+  const RENAMED = `${TITLE} (agreed)`;
+  await row()
+    .getByRole("button", { name: `More actions for ${TITLE}` })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit document details" });
+  await edit.getByLabel("Title").fill("   ");
+  await edit.getByRole("button", { name: "Save details" }).click();
+  await expect(edit.getByText("Title is required")).toBeVisible();
+  await edit.getByLabel("Title").fill(RENAMED);
+  await edit.getByRole("button", { name: "Save details" }).click();
+  await expect(edit).toBeHidden();
+  const renamed = documents().getByRole("row").filter({ hasText: RENAMED });
+  await expect(renamed).toContainText("v2");
+
+  await renamed.getByRole("button", { name: `More actions for ${RENAMED}` }).click();
+  await page.getByRole("menuitem", { name: "Archive document" }).click();
+  const confirm = page.getByRole("alertdialog", { name: `Archive “${RENAMED}”?` });
+  await confirm.getByRole("button", { name: "Archive document" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(renamed).toHaveCount(0);
+
+  await documents()
+    .getByRole("button", { name: /Archived documents \(1\)/ })
+    .click();
+  const archived = documents().getByRole("list", { name: "Archived documents" });
+  await expect(archived).toContainText(RENAMED);
+  await expect(archived).toContainText("v2");
+  await archived.getByRole("button", { name: "Restore" }).click();
+  await expect(renamed).toContainText("v2");
+  await expect(documents().getByRole("button", { name: /Archived documents/ })).toHaveCount(0);
+
+  const activity = page.getByRole("region", { name: "Activity timeline" });
+  await expect(activity).toContainText(`renamed “${TITLE}” to “${RENAMED}”`);
+  await expect(activity).toContainText(`archived “${RENAMED}”`);
+  await expect(activity).toContainText(`restored “${RENAMED}”`);
+});

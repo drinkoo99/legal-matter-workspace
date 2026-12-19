@@ -139,7 +139,7 @@ export function SignWorkbench() {
           <p className="mb-3 flex items-center gap-2 text-body-sm text-muted-foreground">
             <MousePointerClick aria-hidden className="size-4" />
             {field
-              ? "Drag the field to move it, or its corner to resize. Arrow keys nudge it. Click another page to move it there."
+              ? "Drag the field to move it, or its corner to resize. Arrow keys nudge it; + and − resize it. Click another page to move it there."
               : "Click where the signature should go."}
           </p>
           {link.data ? (
@@ -280,8 +280,16 @@ function FieldBox({
     window.addEventListener("pointerup", up);
   };
 
+  // Arrow keys move the field; + and − resize it (keeping its proportions). Shift makes the
+  // step larger.
   const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 0.05 : 0.01;
+    const scale = { "+": 1.1, "=": 1.1, "-": 1 / 1.1, _: 1 / 1.1 }[event.key];
+    if (scale) {
+      event.preventDefault();
+      onChange(clampField({ ...field, width: field.width * scale, height: field.height * scale }));
+      return;
+    }
     const delta: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
       ArrowRight: [step, 0],
@@ -298,7 +306,7 @@ function FieldBox({
     <div
       role="group"
       tabIndex={0}
-      aria-label={`Signature field on page ${field.page}. Use the arrow keys to move it.`}
+      aria-label={`Signature field on page ${field.page}. Arrow keys move it; plus and minus resize it.`}
       onKeyDown={nudge}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => drag(e, false)}

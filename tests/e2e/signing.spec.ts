@@ -65,7 +65,7 @@ async function placeField(page: number, x: number, y: number) {
   await box.click({ position: { x: rect.width * x, y: rect.height * y } });
   await expect(
     admin.getByRole("group", {
-      name: `Signature field on page ${page}. Use the arrow keys to move it.`,
+      name: `Signature field on page ${page}. Arrow keys move it; plus and minus resize it.`,
     }),
   ).toBeVisible();
 }
@@ -76,6 +76,14 @@ test("admin places a field and sends a document for signature", async () => {
   await expect(admin.getByRole("heading", { level: 1, name: "Request signature" })).toBeVisible();
   await expect(admin.getByRole("button", { name: "Send for signature" })).toBeDisabled();
   await placeField(2, 0.65, 0.85);
+  // Keyboard users can resize the field as well as move it.
+  const field = admin.getByRole("group", { name: /^Signature field on page 2/ });
+  const widthBefore = (await field.boundingBox())!.width;
+  await field.focus();
+  await field.press("+");
+  await expect.poll(async () => (await field.boundingBox())!.width).toBeGreaterThan(widthBefore);
+  await field.press("-");
+  await expect.poll(async () => (await field.boundingBox())!.width).toBeCloseTo(widthBefore, 0);
   await admin.getByLabel("Message (optional)").fill("Please sign the schedule.");
   await admin.screenshot({ path: "test-results/screens/sign-workbench.png" });
   await admin.getByRole("button", { name: "Send for signature" }).click();

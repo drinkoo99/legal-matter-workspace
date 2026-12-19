@@ -87,34 +87,39 @@ function Stats({ data, loading }: SectionProps) {
   ];
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-      {tiles.map((tile) => {
-        const content = (
-          <>
-            <dt className="text-body-sm text-muted-foreground">{tile.label}</dt>
-            <dd
-              className={cn(
-                "mt-1 font-heading text-headline",
-                tile.attention && (tile.value ?? 0) > 0 && "text-status-warning",
-              )}
-            >
-              {loading ? <Skeleton className="h-8 w-10" /> : tile.value}
-            </dd>
-          </>
-        );
-        return tile.href ? (
-          <Link
-            key={tile.label}
-            href={tile.href}
-            className="rounded-lg border border-border bg-card px-4 py-3.5 transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      {tiles.map((tile) => (
+        // Each term/value pair sits in a <div> (valid inside <dl>); a linked tile stretches its
+        // link over the whole card so the card stays clickable.
+        <div
+          key={tile.label}
+          className={cn(
+            "rounded-lg border border-border bg-card px-4 py-3.5",
+            tile.href &&
+              "relative transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-border-strong",
+          )}
+        >
+          <dt className="text-body-sm text-muted-foreground">
+            {tile.href ? (
+              <Link
+                href={tile.href}
+                className="after:absolute after:inset-0 focus-visible:outline-none"
+              >
+                {tile.label}
+              </Link>
+            ) : (
+              tile.label
+            )}
+          </dt>
+          <dd
+            className={cn(
+              "mt-1 font-heading text-headline",
+              tile.attention && (tile.value ?? 0) > 0 && "text-status-warning",
+            )}
           >
-            {content}
-          </Link>
-        ) : (
-          <div key={tile.label} className="rounded-lg border border-border bg-card px-4 py-3.5">
-            {content}
-          </div>
-        );
-      })}
+            {loading ? <Skeleton className="h-8 w-10" /> : tile.value}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }

@@ -2,7 +2,11 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { DEFAULT_MAX_UPLOAD_MB, type DocumentCategory } from "@/lib/domain";
-import type { UploadFinalizeInput, UploadRequestInput } from "@/lib/validation";
+import type {
+  DocumentUpdateInput,
+  UploadFinalizeInput,
+  UploadRequestInput,
+} from "@/lib/validation";
 import type { AdminIdentity } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { ApiError, conflict, notFound } from "@/server/http";
@@ -45,6 +49,7 @@ export type DocumentItem = {
   category: DocumentCategory;
   origin: "FIRM" | "CLIENT";
   createdAt: string;
+  archivedAt: string | null;
   versionCount: number;
   current: VersionItem;
 };
@@ -91,17 +96,24 @@ async function assertMatterExists(matterId: string) {
   if (!matter) throw notFound("Matter");
 }
 
-/** Documents of a matter with their current (highest) version, newest activity first. */
-export async function listDocuments(matterId: string): Promise<DocumentItem[]> {
+/**
+ * Documents of a matter with their current (highest) version, newest activity first. Archived
+ * documents are listed separately (`archived: true`).
+ */
+export async function listDocuments(
+  matterId: string,
+  { archived = false }: { archived?: boolean } = {},
+): Promise<DocumentItem[]> {
   await assertMatterExists(matterId);
   const documents = await db.document.findMany({
-    where: { matterId, archivedAt: null },
+    where: { matterId, archivedAt: archived ? { not: null } : null },
     select: {
       id: true,
       title: true,
       category: true,
       origin: true,
       createdAt: true,
+      archivedAt: true,
       _count: { select: { versions: true } },
       versions: { orderBy: { versionNumber: "desc" }, take: 1, select: versionSelect },
     },
@@ -114,6 +126,7 @@ export async function listDocuments(matterId: string): Promise<DocumentItem[]> {
       category: d.category,
       origin: d.origin,
       createdAt: d.createdAt.toISOString(),
+      archivedAt: d.archivedAt?.toISOString() ?? null,
       versionCount: d._count.versions,
       current: toVersion(d.versions[0]),
     }))
@@ -132,6 +145,7 @@ export async function getDocument(matterId: string, documentId: string): Promise
       category: true,
       origin: true,
       createdAt: true,
+      archivedAt: true,
       versions: { orderBy: { versionNumber: "desc" }, select: versionSelect },
     },
   });
@@ -143,6 +157,7 @@ export async function getDocument(matterId: string, documentId: string): Promise
     category: document.category,
     origin: document.origin,
     createdAt: document.createdAt.toISOString(),
+    archivedAt: document.archivedAt?.toISOString() ?? null,
     versionCount: versions.length,
     current: versions[0],
     versions,
@@ -470,4 +485,108 @@ export async function createVersionUrl(
     expiresAt: new Date(Date.now() + READ_URL_SECONDS * 1000).toISOString(),
     fileName: version.fileName,
   };
+}
+
+// ───────── Organising: details, archive, restore ─────────
+
+/** Locks the document row (after the matter row) and returns what the rules below need. */
+async function lockDocument(tx: Tx, matterId: string, documentId: string) {
+  assertId(documentId, "Document");
+  const { archived: matterArchived } = await lockMatter(tx, matterId);
+  const rows = await tx.$queryRaw<
+    { title: string; category: DocumentCategory; archived_at: Date | null }[]
+  >`
+    SELECT title, category, archived_at FROM documents
+     WHERE id = ${documentId}::uuid AND matter_id = ${matterId}::uuid FOR UPDATE`;
+  if (rows.length === 0) throw notFound("Document");
+  if (matterArchived)
+    throw conflict("This matter is archived. Restore it to change its documents.");
+  return rows[0];
+}
+
+/** Renames or re-categorises a document. Versions (the files) are never touched. */
+export async function updateDocument(
+  matterId: string,
+  documentId: string,
+  input: DocumentUpdateInput,
+  admin: AdminIdentity,
+): Promise<DocumentDetail> {
+  await db.$transaction(async (tx) => {
+    const current = await lockDocument(tx, matterId, documentId);
+    if (current.archived_at) throw conflict("This document is archived. Restore it to edit it.");
+    if (current.title === input.title && current.category === input.category) return;
+    await tx.document.update({
+      where: { id: documentId },
+      data: { title: input.title, category: input.category },
+    });
+    await recordActivity(tx, {
+      matterId,
+      type: "DOCUMENT_UPDATED",
+      admin,
+      documentId,
+      metadata: {
+        title: input.title,
+        previousTitle: current.title,
+        category: input.category,
+        previousCategory: current.category,
+      },
+    });
+  });
+  return getDocument(matterId, documentId);
+}
+
+/**
+ * Archives a document: it leaves the library, search and the document index, and cannot be
+ * versioned or signed. Refused while a client request or a signature is still in progress, so no
+ * live client link ever points at an archived document.
+ */
+export async function archiveDocument(matterId: string, documentId: string, admin: AdminIdentity) {
+  await db.$transaction(async (tx) => {
+    const current = await lockDocument(tx, matterId, documentId);
+    if (current.archived_at) return;
+    const [openRequest, liveSignature] = await Promise.all([
+      tx.documentRequest.count({
+        where: {
+          documentId,
+          status: { in: ["REQUESTED", "CHANGES_REQUESTED", "SUBMITTED", "NEEDS_REVIEW"] },
+        },
+      }),
+      tx.signatureRequest.count({
+        where: { documentId, status: { in: ["SENT", "VIEWED", "STARTED"] } },
+      }),
+    ]);
+    if (openRequest > 0) {
+      throw conflict(
+        "A client request for this document is still open. Accept or cancel it first.",
+      );
+    }
+    if (liveSignature > 0) {
+      throw conflict("A signature request for this document is in progress. Revoke it first.");
+    }
+    await tx.document.update({ where: { id: documentId }, data: { archivedAt: new Date() } });
+    await recordActivity(tx, {
+      matterId,
+      type: "DOCUMENT_ARCHIVED",
+      admin,
+      documentId,
+      metadata: { title: current.title },
+    });
+  });
+  return getDocument(matterId, documentId);
+}
+
+export async function restoreDocument(matterId: string, documentId: string, admin: AdminIdentity) {
+  await db.$transaction(async (tx) => {
+    const current = await lockDocument(tx, matterId, documentId);
+    if (!current.archived_at) return;
+    await tx.document.update({ where: { id: documentId }, data: { archivedAt: null } });
+    await recordActivity(tx, {
+      matterId,
+      type: "DOCUMENT_UPDATED",
+      admin,
+      documentId,
+      metadata: { title: current.title, restored: true },
+    });
+  });
+  return getDocument(matterId, documentId);
 }
