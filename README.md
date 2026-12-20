@@ -15,25 +15,35 @@ The demo runs with `DEMO_MODE=true`. Every email the app sends (requests, signin
 copies) appears under **Email log** in the sidebar, with an **Open client link** button. Reviewers can act as the
 client without an inbox. All names, matters and documents are fictional.
 
-**Hosted demo data.** The hosted demo holds exactly five fictional client companies, one matter each, in different
-industries. Each matter has a primary agreement (a fictional PDF marked as test material on every page) plus earlier
-working documents, tasks, notes and key dates:
+**Hosted demo data.** The hosted demo holds exactly five fictional client companies, one active matter each, in
+different industries. Each matter has a primary agreement (a fictional PDF marked as test material on every page)
+plus earlier working documents, tasks, notes and key dates. Two items are left open for reviewers to complete:
 
-| Matter       | Company (fictional)                 | Primary document                         |
-| ------------ | ----------------------------------- | ---------------------------------------- |
-| MAT-2026-017 | NovaTech Solutions LLC (software)   | Software Development Agreement (v2)      |
-| MAT-2026-018 | Atlas Construction Group            | Construction Services Agreement (v2)     |
-| MAT-2026-019 | Meridian Consulting Ltd.            | Consulting Services Agreement (v2)       |
-| MAT-2026-020 | Vertex Commerce Ltd. (e-commerce)   | E-commerce Supplier Agreement (v2)       |
-| MAT-2026-023 | HarborLine Logistics Ltd. (freight) | Freight and Logistics Services Agreement |
+| Matter       | Company (fictional)                 | Primary document and state                                         |
+| ------------ | ----------------------------------- | ------------------------------------------------------------------ |
+| MAT-2026-017 | NovaTech Solutions LLC (software)   | Software Development Agreement (v2); client's signed NDA accepted  |
+| MAT-2026-018 | Atlas Construction Group            | Construction Services Agreement (v2): **signature request open**   |
+| MAT-2026-019 | Meridian Consulting Ltd.            | Consulting Services Agreement: v3 is the copy signed by the client |
+| MAT-2026-020 | Vertex Commerce Ltd. (e-commerce)   | E-commerce Supplier Agreement (v2)                                 |
+| MAT-2026-023 | HarborLine Logistics Ltd. (freight) | Freight and Logistics Services Agreement: v2 signed by the firm;   |
+|              |                                     | **document request open** (cargo liability insurance certificate)  |
 
-MAT-2026-017 also has a client upload waiting for review. The original seed matters (MAT-2026-001 to 014, four
-clients) are archived on the hosted demo and can be seen with the **Archived** switch on the Matters and Clients pages.
+- **Pending signature (Atlas, MAT-2026-018):** **Email log → Open client link** on "Please sign: Construction
+  Services Agreement", review both pages and sign in Daniel Brooks's box on page 2.
+- **Pending upload (HarborLine, MAT-2026-023):** **Email log → Open client link** on "Document requested: Cargo
+  liability insurance certificate", upload any PDF, then review it in the matter (**Accept** or **Request changes**).
+- Meridian also shows a client upload ("Certificate of Incorporation") that was accepted and then signed by the
+  firm; its request keeps the title it was created with, because request titles are part of the record.
+- Both open items belong to companies with `.example` addresses and their links expire 14 days after they were
+  sent (3 January 2027). After that, **Resend link** (signature) or **Send new link** (request) in the matter issues a new one.
 
-**Email.** Two of the five companies have fictional `.example` addresses; three use test inboxes owned by the author,
-so that real delivery can be verified. The Email log always states which provider is active: with **SMTP** (Gmail
-app password) or **Resend**, emails are really sent; with `console`, they are composed, queued and recorded exactly as
-they would be sent, but nothing leaves the server. Either way the Email log shows every email with an **Open client
+The original seed matters (MAT-2026-001 to 014, four clients) and one accidental empty matter (MAT-2026-024) are
+archived on the hosted demo and can be seen with the **Archived** switch on the Matters and Clients pages.
+
+**Email.** Atlas and HarborLine have fictional `.example` addresses: email to them, and to the administrator's
+`.example` address, is never sent, only recorded ("logged only" in the Email log). Meridian, NovaTech and Vertex use
+test inboxes owned by the author, so that real delivery through Gmail SMTP can be verified; acting on those three
+sends real email. The Email log always states which provider is active and shows every email with an **Open client
 link** button, so no inbox is needed to act as the client.
 
 **Local setup** (`npm run db:seed` and `npm run db:seed:workflows`) creates the original fictional sample data instead:
@@ -99,7 +109,7 @@ progress, client- and firm-signed documents, requests in every review state).
 
 ## Getting started
 
-Requirements: Node.js 24+, npm, Docker Desktop.
+Requirements: Node.js 24 (`.nvmrc`; production runs Node 24 too), npm, Docker Desktop.
 
 ```bash
 npm ci                      # also generates the Prisma client
@@ -322,6 +332,12 @@ LOCKED` and an expiring lock, so concurrent senders never send twice and a crash
   Gmail over TLS, so a Gmail app password works without a domain). Missing settings produce a clear error, not
   silent loss. The email log states which provider is active and marks log-only emails as "logged only", so it never
   implies inbox delivery that did not happen.
+- **Safety guards** (`resolveEmailProvider`): addresses on domains reserved for testing (`.example`, `.test`,
+  `.invalid`, `.localhost`, `example.com/.net/.org`, RFC 2606/6761) are never handed to a real provider; they are
+  logged only, even in production, so the fictional demo contacts never cause a send or a bounce. And when `APP_URL`
+  points at this machine (`localhost`, `127.0.0.1`), real providers are replaced by `console` unless
+  `EMAIL_ALLOW_LOCAL_DELIVERY=true`: a local copy never sends real email by accident, and its links would not work
+  for the recipient anyway. Integration and end-to-end tests force `console` as well.
 - **Templates**: request invitation, reminder, changes requested, signature invitation, signature reminder, signed
   copy (PDF attached), and firm notices for client uploads and signatures — Vale & Hart branding, HTML and text.
 - **Demo email log** (`DEMO_MODE=true`, admin only): every email as the recipient reads it, with an **Open client
@@ -345,6 +361,16 @@ LOCKED` and an expiring lock, so concurrent senders never send twice and a crash
 - **Login throttling:** after 5 failed attempts for an email (or 25 from one IP) within 15 minutes, sign-in is
   refused with `429` until the window passes or a login succeeds. Attempts are stored in `login_attempts` as hashed
   keys only, so the limit holds across server instances.
+- **Archived matters are closed to clients.** Archiving revokes every outstanding upload, signing and signed-copy
+  link of the matter in the same transaction (requests and signatures keep their status for the record), and every
+  client operation (opening a link, starting or finishing an upload, viewing, starting or completing a signature)
+  re-checks the matter under a lock, so an old email, a direct API call or an action already under way cannot change
+  an archived matter. The firm cannot issue new links, reminders or reviews on it either. Restoring does not revive
+  old links; the firm sends new ones (**Resend link** / **Send new link**).
+- **Database roles:** the server connects as the owner of its tables and enforces access itself. A migration enables
+  row-level security (no policies) on every table and revokes all access of the hosted platform's API roles
+  (`anon`, `authenticated`) to tables, sequences and functions, including objects created later; helper functions
+  are not executable by `PUBLIC`. Supabase's Data API is disabled as well.
 - **Data exposure:** responses use explicit field selections; password hashes, session hashes and tokens are never
   returned (the integration tests assert this on every response). Internal notes are served only by authenticated
   admin routes.
@@ -428,7 +454,11 @@ Vercel (app) + Supabase (database and storage). Local development and CI need no
    `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=docket-documents`, `APP_ENCRYPTION_KEY`, `DEMO_MODE=true`,
    and either `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`, `EMAIL_PROVIDER=smtp` + `SMTP_USER` +
    `SMTP_PASS` + `EMAIL_FROM`, or `EMAIL_PROVIDER=console` (emails then appear only in the email log). Optionally `CRON_SECRET`.
-3. **Resend**: without a verified domain, Resend only delivers to the account owner's address — keep
+   Scope all of them to **Production** only: preview deployments get no database, storage, encryption or email
+   secrets, so a branch build can never act on production data.
+3. `vercel.json` runs the functions in **fra1** (Frankfurt), next to the Supabase database in eu-central-1, and
+   `engines.node` (`24.x`) keeps Vercel on the same Node version as local development and CI.
+4. **Resend**: without a verified domain, Resend only delivers to the account owner's address — keep
    `DEMO_MODE=true` so reviewers use the email log.
 
 ## Demo walkthrough (short version)
@@ -470,13 +500,14 @@ All UI follows the approved designs in [`design/`](design/) and the rules in
   notifications plus the demo email log, and automated WCAG 2.1 A/AA checks (axe-core) of the public pages and every
   main admin screen. It resets and seeds `docket_test` itself; `docket_dev` is never touched.
 
-Current totals: 80 unit, 231 integration and 29 end-to-end tests. CI (GitHub Actions) runs format, lint, typecheck,
+Current totals: 83 unit, 244 integration and 29 end-to-end tests. CI (GitHub Actions) runs format, lint, typecheck,
 build and all three suites against a fresh PostgreSQL 17 service on every push.
 
 ## Decisions and limitations
 
 - **One administrator, no registration.** Client accounts are out of scope; clients act through secure links.
-- **Archive, never delete.** Archived matters are read-only and hidden from default lists; restoring is possible.
+- **Archive, never delete.** Archived matters are read-only, for the firm and for client links (archiving revokes
+  them), and hidden from default lists; restoring is possible and the firm then sends new links.
   A client can be archived only once none of its matters are active, and archived clients cannot get new matters.
 - **A matter's client is fixed** after it is opened (requests and signatures are bound to it).
 - **Matter references** (`MAT-YYYY-NNN`) are assigned by the server from a per-year counter inside the creation
@@ -494,7 +525,8 @@ build and all three suites against a fresh PostgreSQL 17 service on every push.
 - **Signing:** rotated pages are refused rather than supported; the signature is a visual, evidenced stamp (hashes,
   certificate page, audit trail), not a cryptographic PAdES/X.509 signature. The signer's IP comes from
   `X-Forwarded-For` (`0.0.0.0` when absent, e.g. local development). A failed stamping leaves its claim to expire
-  (≤ 90 s) before another attempt. The client's signing link keeps serving the signed copy until it expires.
+  (≤ 90 s) before another attempt. The client's signing link keeps serving the signed copy until it expires or the
+  matter is archived.
 - **Email delivery** depends on the configured provider (see the Email log). Real delivery through Gmail SMTP was
   verified end to end (email received, secure link used, upload received); Resend is implemented and unit-tested.
 - **Accessibility:** keyboard operable throughout (the signature field moves with the arrow keys and resizes with
