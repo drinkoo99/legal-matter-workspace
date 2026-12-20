@@ -1,5 +1,5 @@
 import "server-only";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 
 export type OutgoingEmail = {
   /** The outbox id: also the idempotency key, so a retry never delivers twice. */
@@ -70,7 +70,7 @@ export type SmtpSettings = { host: string; port: number; user: string; pass: str
  */
 export function smtpProvider(
   settings: SmtpSettings,
-  transport: nodemailer.Transporter = smtpTransport(settings),
+  transport: Transporter = smtpTransport(settings),
 ): EmailProvider {
   return {
     name: "smtp",
@@ -140,14 +140,63 @@ export function resolveEmailProvider(
 ): EmailProvider {
   const name = env.EMAIL_PROVIDER || (env.NODE_ENV === "production" ? "resend" : "console");
   if (name === "console") return consoleProvider;
+  let provider: EmailProvider;
   if (name === "resend") {
     if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
       throw new Error(
         "Email is not configured: set RESEND_API_KEY and EMAIL_FROM (or EMAIL_PROVIDER=console)",
       );
     }
-    return resendProvider(env.RESEND_API_KEY, env.EMAIL_FROM);
+    provider = resendProvider(env.RESEND_API_KEY, env.EMAIL_FROM);
+  } else if (name === "smtp") {
+    provider = smtpProvider(smtpSettings(env));
+  } else {
+    throw new Error(`Unknown EMAIL_PROVIDER "${name}"`);
   }
-  if (name === "smtp") return smtpProvider(smtpSettings(env));
-  throw new Error(`Unknown EMAIL_PROVIDER "${name}"`);
+  // A real email whose links point at this machine is useless to its recipient: a local copy of
+  // the app never sends real email unless explicitly allowed.
+  if (isLocalAppUrl(env.APP_URL) && env.EMAIL_ALLOW_LOCAL_DELIVERY !== "true")
+    return consoleProvider;
+  return skippingReservedDomains(provider);
+}
+
+/** True when APP_URL points at this machine (localhost, 127.0.0.1, ::1 or *.localhost). */
+export function isLocalAppUrl(appUrl: string | undefined): boolean {
+  if (!appUrl) return false;
+  try {
+    const host = new URL(appUrl).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    return (
+      host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "::1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Domains reserved for documentation and testing (RFC 2606 / RFC 6761). They can never receive
+ * email, so the fictional demo contacts (for example *.example) are never handed to a provider.
+ */
+export function isReservedTestAddress(email: string): boolean {
+  const domain = email
+    .slice(email.lastIndexOf("@") + 1)
+    .toLowerCase()
+    .replace(/\.$/, "");
+  return (
+    /\.(example|test|invalid|localhost)$/.test(domain) ||
+    ["example", "test", "invalid", "localhost"].includes(domain) ||
+    /^(.+\.)?example\.(com|net|org)$/.test(domain)
+  );
+}
+
+/**
+ * Wraps a real provider so that reserved test addresses are only logged (like the console
+ * provider, so the email log labels them "logged only") and never sent.
+ */
+export function skippingReservedDomains(provider: EmailProvider): EmailProvider {
+  return {
+    name: provider.name,
+    send: (email) =>
+      isReservedTestAddress(email.to) ? consoleProvider.send(email) : provider.send(email),
+  };
 }

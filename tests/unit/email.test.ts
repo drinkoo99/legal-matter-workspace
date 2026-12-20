@@ -186,3 +186,88 @@ describe("SMTP provider", () => {
     expect(raw).toMatch(/Content-Type: application\/pdf; name=signed\.pdf/);
   });
 });
+
+describe("email safety guards", () => {
+  const smtpEnv = {
+    EMAIL_PROVIDER: "smtp",
+    SMTP_USER: "firm@gmail.example",
+    SMTP_PASS: "app-password",
+    EMAIL_FROM: "Vale & Hart LLP <firm@gmail.example>",
+  };
+
+  it("recognises reserved test domains (RFC 2606 / 6761) and nothing else", async () => {
+    const { isReservedTestAddress } = await import("@/server/email/providers");
+    for (const address of [
+      "tomas.reyes@harborline-logistics.example",
+      "eleanor.vance@valehart.example",
+      "a@b.test",
+      "a@foo.invalid",
+      "a@app.localhost",
+      "a@example.com",
+      "a@mail.example.org",
+      "A@EXAMPLE.NET",
+    ]) {
+      expect(isReservedTestAddress(address), address).toBe(true);
+    }
+    for (const address of [
+      "someone@gmail.com",
+      "student@uni-pr.edu",
+      "a@example.co",
+      "a@myexample.com",
+      "a@test.com",
+      "a@examples.org",
+    ]) {
+      expect(isReservedTestAddress(address), address).toBe(false);
+    }
+  });
+
+  it("logs reserved addresses instead of handing them to the real provider", async () => {
+    const { skippingReservedDomains } = await import("@/server/email/providers");
+    const sent: string[] = [];
+    const real = {
+      name: "smtp" as const,
+      send: async (email: { to: string }) => {
+        sent.push(email.to);
+        return { messageId: "<real@smtp>" };
+      },
+    };
+    const guarded = skippingReservedDomains(real);
+    const base = { id: "id-1", subject: "s", html: "h", text: "t" };
+    const fictional = await guarded.send({
+      ...base,
+      to: "tomas.reyes@harborline-logistics.example",
+    });
+    expect(fictional.messageId).toBe("console-id-1");
+    expect(sent).toEqual([]);
+    const realOne = await guarded.send({ ...base, to: "client@gmail.com" });
+    expect(realOne.messageId).toBe("<real@smtp>");
+    expect(sent).toEqual(["client@gmail.com"]);
+    expect(guarded.name).toBe("smtp");
+  });
+
+  it("never sends real email from a local copy of the app unless explicitly allowed", async () => {
+    const { isLocalAppUrl, resolveEmailProvider } = await import("@/server/email/providers");
+    for (const url of [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://[::1]:3000",
+      "http://docket.localhost",
+    ]) {
+      expect(isLocalAppUrl(url), url).toBe(true);
+      expect(resolveEmailProvider({ ...smtpEnv, APP_URL: url }).name).toBe("console");
+    }
+    expect(isLocalAppUrl("https://legal-matter-workspace.vercel.app")).toBe(false);
+    expect(isLocalAppUrl(undefined)).toBe(false);
+    expect(
+      resolveEmailProvider({ ...smtpEnv, APP_URL: "https://legal-matter-workspace.vercel.app" })
+        .name,
+    ).toBe("smtp");
+    expect(
+      resolveEmailProvider({
+        ...smtpEnv,
+        APP_URL: "http://localhost:3000",
+        EMAIL_ALLOW_LOCAL_DELIVERY: "true",
+      }).name,
+    ).toBe("smtp");
+  });
+});
