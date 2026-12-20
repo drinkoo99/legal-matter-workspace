@@ -28,7 +28,7 @@
     "storage:supabase:setup": "node --env-file=.env.supabase node_modules/tsx/dist/cli.mjs scripts/storage-setup.ts"
   },
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.22",
@@ -41,7 +41,7 @@
     "cn": "^0.5.2",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.6.8",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "radix-ui": "^1.9.1",
@@ -73,5 +73,8 @@
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "effect": "^3.22.6"
   }
 }
