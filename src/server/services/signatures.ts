@@ -23,7 +23,15 @@ import {
   SIGN_LINK_DAYS,
 } from "./access-links";
 import { READ_URL_SECONDS, removeQuietly } from "./documents";
-import { assertId, lockMatter, recordActivity, toDay, type Tx } from "./shared";
+import {
+  ARCHIVED_MATTER,
+  assertId,
+  LINK_CLOSED,
+  lockMatter,
+  recordActivity,
+  toDay,
+  type Tx,
+} from "./shared";
 
 /**
  * Electronic signatures (M5). One signer per PDF version. A client signs through a secure link:
@@ -352,6 +360,10 @@ export async function createSignatureRequest(
 
 async function lockSignature(tx: Tx, matterId: string, id: string) {
   assertId(id, "Signature request");
+  // The matter first (same order as archiving): an archived matter is read-only, so no new link,
+  // reminder or revocation can be issued for it (archiving already revoked its links).
+  const { archived } = await lockMatter(tx, matterId);
+  if (archived) throw conflict(ARCHIVED_MATTER);
   const rows = await tx.$queryRaw<
     { status: SignatureStatus; expires_at: Date | null; signer_type: string }[]
   >`
@@ -724,7 +736,9 @@ const signingSelect = {
   fieldY: true,
   fieldWidth: true,
   fieldHeight: true,
-  document: { select: { title: true, matter: { select: { reference: true } } } },
+  document: {
+    select: { title: true, matter: { select: { reference: true, archivedAt: true } } },
+  },
   version: {
     select: {
       id: true,
@@ -753,6 +767,8 @@ async function loadSigning(token: string): Promise<{ link: LinkRow; request: Sig
 type Loaded = Awaited<ReturnType<typeof loadSigning>>;
 
 function signingState({ link, request }: Loaded): ClientSigningView["state"] {
+  // An archived matter is read-only: its links show as no longer active, whatever their state.
+  if (request.document.matter.archivedAt) return "revoked";
   if (request.status === "SIGNED") return "signed";
   if (request.status === "REVOKED") return "revoked";
   const state = linkState(link);
@@ -795,7 +811,8 @@ export async function viewSigning(token: string): Promise<ClientSigningView> {
     await db.$transaction(async (tx) => {
       const changed = await tx.$executeRaw`
         UPDATE signature_requests SET status = 'VIEWED', viewed_at = now()
-         WHERE id = ${loaded.request.id}::uuid AND status = 'SENT'`;
+         WHERE id = ${loaded.request.id}::uuid AND status = 'SENT'
+           AND EXISTS (SELECT 1 FROM matters m WHERE m.id = matter_id AND m.archived_at IS NULL)`;
       if (changed === 1) {
         await recordActivity(tx, {
           matterId: loaded.request.matterId,
@@ -828,7 +845,8 @@ export async function startSigning(token: string): Promise<ClientSigningView> {
     await db.$transaction(async (tx) => {
       const changed = await tx.$executeRaw`
         UPDATE signature_requests SET status = 'STARTED', started_at = now()
-         WHERE id = ${loaded.request.id}::uuid AND status = 'VIEWED'`;
+         WHERE id = ${loaded.request.id}::uuid AND status = 'VIEWED'
+           AND EXISTS (SELECT 1 FROM matters m WHERE m.id = matter_id AND m.archived_at IS NULL)`;
       if (changed === 1) {
         await recordActivity(tx, {
           matterId: loaded.request.matterId,
@@ -906,6 +924,8 @@ export async function signAsClient(
   const claimId = randomUUID();
   const signedAt = await db.$transaction(async (tx) => {
     await proveClaim(tx, claimId);
+    if ((await lockMatter(tx, request.matterId)).archived)
+      throw new ApiError(410, LINK_CLOSED, "link_closed");
     const claimed = await tx.$executeRaw`
       UPDATE signature_requests
          SET signing_claim_id = ${claimId}::uuid,
@@ -958,6 +978,9 @@ export async function signAsClient(
   try {
     await db.$transaction(async (tx) => {
       await proveClaim(tx, claimId);
+      // Re-checked under the matter lock: archiving may have happened while the PDF was stamped.
+      if ((await lockMatter(tx, request.matterId)).archived)
+        throw new ApiError(410, LINK_CLOSED, "link_closed");
       const versionNumber = await insertSignedVersion(
         tx,
         request.matterId,

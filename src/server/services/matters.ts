@@ -318,13 +318,32 @@ export async function updateMatter(id: string, input: MatterUpdateInput, admin: 
   return getMatter(id);
 }
 
-/** Archives a matter: it leaves the active lists and becomes read-only. Matters are never deleted. */
+/**
+ * Archives a matter: it leaves the active lists and becomes read-only. Matters are never deleted.
+ * Every client link of the matter that could still be used (upload, signing, signed copy) is
+ * revoked in the same transaction, so an old email cannot act on an archived matter; requests,
+ * signatures, documents and history are kept as they are. After a restore, the firm sends new
+ * links (Reissue / Resend).
+ */
 export async function archiveMatter(id: string, admin: AdminIdentity) {
   await db.$transaction(async (tx) => {
     const { archived } = await lockMatter(tx, id);
     if (archived) return;
     await tx.matter.update({ where: { id }, data: { archivedAt: new Date() } });
-    await recordActivity(tx, { matterId: id, type: "MATTER_ARCHIVED", admin });
+    const revoked = await tx.accessToken.updateMany({
+      where: {
+        revokedAt: null,
+        consumedAt: null,
+        OR: [{ documentRequest: { matterId: id } }, { signatureRequest: { matterId: id } }],
+      },
+      data: { revokedAt: new Date() },
+    });
+    await recordActivity(tx, {
+      matterId: id,
+      type: "MATTER_ARCHIVED",
+      admin,
+      metadata: { revokedLinks: revoked.count },
+    });
   });
   return getMatter(id);
 }

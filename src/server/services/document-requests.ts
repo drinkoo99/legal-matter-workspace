@@ -27,7 +27,16 @@ import {
   UPLOAD_WINDOW_MINUTES,
   type VersionItem,
 } from "./documents";
-import { assertId, fromDay, lockMatter, recordActivity, toDay, type Tx } from "./shared";
+import {
+  ARCHIVED_MATTER,
+  assertId,
+  fromDay,
+  LINK_CLOSED,
+  lockMatter,
+  recordActivity,
+  toDay,
+  type Tx,
+} from "./shared";
 
 /**
  * Client document requests (M4). The firm asks the client for a document; the client uploads a
@@ -194,6 +203,10 @@ export async function getRequest(matterId: string, requestId: string): Promise<R
 /** Locks a request of the matter for the rest of the transaction. */
 async function lockRequest(tx: Tx, matterId: string, requestId: string) {
   assertId(requestId, "Request");
+  // The matter first (same order as archiving): an archived matter is read-only, so no review,
+  // cancellation, new link or reminder can be issued for it.
+  const { archived } = await lockMatter(tx, matterId);
+  if (archived) throw conflict(ARCHIVED_MATTER);
   const rows = await tx.$queryRaw<
     { status: RequestStatus; title: string; document_id: string | null }[]
   >`
@@ -498,14 +511,24 @@ async function loadLinkRequest(token: string) {
       documentId: true,
       requestedBy: { select: { email: true, name: true } },
       matter: {
-        select: { reference: true, client: { select: { name: true, contactName: true } } },
+        select: {
+          reference: true,
+          archivedAt: true,
+          client: { select: { name: true, contactName: true } },
+        },
       },
     },
   });
   return { link, request };
 }
 
-function viewState(link: LinkRow, status: RequestStatus): ClientRequestView["state"] {
+function viewState(
+  link: LinkRow,
+  status: RequestStatus,
+  matterArchived: boolean,
+): ClientRequestView["state"] {
+  // An archived matter is read-only: its links show as no longer active, whatever their state.
+  if (matterArchived) return "revoked";
   if (status === "CANCELLED") return "cancelled";
   if (status === "ACCEPTED") return "accepted";
   const state = linkState(link);
@@ -518,7 +541,7 @@ function viewState(link: LinkRow, status: RequestStatus): ClientRequestView["sta
 /** What the client sees for a link. Never includes internal notes or other matter data. */
 export async function viewClientRequest(token: string): Promise<ClientRequestView> {
   const { link, request } = await loadLinkRequest(token);
-  const state = viewState(link, request.status);
+  const state = viewState(link, request.status, request.matter.archivedAt !== null);
   return {
     state,
     title: request.title,
@@ -603,7 +626,7 @@ export async function createClientUpload(
   input: { fileName: string; sizeBytes: number },
 ): Promise<{ uploadId: string; uploadUrl: string; expiresAt: string; maxBytes: number }> {
   const { link, request } = await loadLinkRequest(token);
-  if (viewState(link, request.status) !== "open") {
+  if (viewState(link, request.status, request.matter.archivedAt !== null) !== "open") {
     throw new ApiError(410, "This link can no longer be used to upload.", "link_closed");
   }
   const maxBytes = maxUploadBytes();
@@ -692,7 +715,7 @@ export async function finalizeClientUpload(
     throw new ApiError(410, "This upload has expired. Please upload the file again.", "expired");
   }
   if (session.status === "VALIDATING") throw conflict("This upload is already being processed.");
-  if (viewState(link, request.status) !== "open") {
+  if (viewState(link, request.status, request.matter.archivedAt !== null) !== "open") {
     throw new ApiError(410, "This link can no longer be used to upload.", "link_closed");
   }
 
@@ -706,6 +729,8 @@ export async function finalizeClientUpload(
   // 1. Claim: the session is VALIDATING and the request SUBMITTED, together.
   const claimed = await db.$transaction(async (tx) => {
     await proveLease(tx, leaseOwner);
+    if ((await lockMatter(tx, matterId)).archived)
+      throw new ApiError(410, LINK_CLOSED, "link_closed");
     const sessions = await tx.$executeRaw`
       UPDATE upload_sessions
          SET status = 'VALIDATING', lease_owner = ${leaseOwner}::uuid,
@@ -779,6 +804,9 @@ export async function finalizeClientUpload(
   try {
     await db.$transaction(async (tx) => {
       await proveLease(tx, leaseOwner);
+      // Re-checked under the matter lock: archiving may have happened while the file was checked.
+      if ((await lockMatter(tx, matterId)).archived)
+        throw new ApiError(410, LINK_CLOSED, "link_closed");
       await tx.$queryRaw`SELECT id FROM documents WHERE id = ${documentId}::uuid FOR UPDATE`;
       const [{ next }] = await tx.$queryRaw<{ next: number }[]>`
         SELECT (coalesce(max(version_number), 0) + 1)::int AS next

@@ -64,6 +64,11 @@ export async function recordActivity(tx: Tx, input: ActivityInput): Promise<stri
   return event.id;
 }
 
+export const ARCHIVED_MATTER = "This matter is archived. Restore it first.";
+
+/** What a client link shows once its matter is archived (the same as any withdrawn link). */
+export const LINK_CLOSED = "This link can no longer be used.";
+
 /** Locks a matter row for the rest of the transaction and returns its archive state. */
 export async function lockMatter(tx: Tx, matterId: string): Promise<{ archived: boolean }> {
   assertId(matterId, "Matter");
